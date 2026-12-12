@@ -16,7 +16,7 @@ export function normalizeOrigin(value: string | undefined | null): string | null
 }
 
 /** Cookies get `Secure` exactly when the site is served over https. */
-export function isSecureOrigin(env: Pick<Env, 'APP_ORIGIN'>): boolean {
+export function isSecureOrigin(env: { APP_ORIGIN?: string }): boolean {
   return normalizeOrigin(env.APP_ORIGIN)?.startsWith('https://') ?? false
 }
 

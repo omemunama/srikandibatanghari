@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/app.ts",
-    "./env": "./src/env.ts"
+    "./env": "./src/env.ts",
+    "./admin-session": "./src/auth/admin-session.ts",
+    "./session": "./src/auth/session.ts"
   },
   "dependencies": {
     "@sbi/core": "workspace:*",

@@ -172,4 +172,58 @@ describe('createPublicService', () => {
 
     expect(slugs).toEqual(['terbit'])
   })
+  describe('includeDrafts applies to every query', () => {
+    async function seedOnePerKind() {
+      const db = testDb()
+      const [m] = await db.insert(schema.media).values({ key: 'g/a.webp', mime: 'image/webp', size: 10, width: 8, height: 6 }).returning()
+      for (const status of ['published', 'draft'] as const) {
+        const tag = status === 'draft' ? 'DRAFT' : 'PUB'
+        const [svc] = await db.insert(schema.service).values({ slug: `svc-${tag}`, status }).returning()
+        await db.insert(schema.serviceTranslation).values({ entityId: svc!.id, locale: 'id', title: `S-${tag}` })
+        await db.insert(schema.fleetItem).values({ status, name: `F-${tag}`, category: 'barge' })
+        await db.insert(schema.serviceArea).values({ status, name: `A-${tag}`, kind: 'port' })
+        await db.insert(schema.industry).values({ status, icon: `I-${tag}` })
+        await db.insert(schema.client).values({ status, name: `C-${tag}` })
+        await db.insert(schema.galleryItem).values({ status, mediaId: m!.id, category: 'fleet' })
+      }
+    }
+
+    it('default and explicit false are published-only for every list, detail and getHome', async () => {
+      await seedOnePerKind()
+      for (const svc of [createPublicService(testDb()), createPublicService(testDb(), {}), createPublicService(testDb(), { includeDrafts: false })]) {
+        const home = await svc.getHome('id')
+        expect(home.services.map((x) => x.slug)).toEqual(['svc-PUB'])
+        expect(home.fleet.map((x) => x.name)).toEqual(['F-PUB'])
+        expect(home.areas.map((x) => x.name)).toEqual(['A-PUB'])
+        expect(home.industries.map((x) => x.icon)).toEqual(['I-PUB'])
+        expect(home.clients.map((x) => x.name)).toEqual(['C-PUB'])
+        expect((await svc.listServices('id')).map((x) => x.slug)).toEqual(['svc-PUB'])
+        expect((await svc.listFleet('id')).map((x) => x.name)).toEqual(['F-PUB'])
+        expect(await svc.listGallery('id')).toHaveLength(1)
+        expect(await svc.getService('svc-DRAFT', 'id')).toBeNull()
+        expect(await svc.getService('svc-DRAFT', 'en')).toBeNull()
+      }
+    })
+
+    it('includeDrafts: true includes drafts for every list, detail and getHome', async () => {
+      await seedOnePerKind()
+      const svc = createPublicService(testDb(), { includeDrafts: true })
+      const home = await svc.getHome('id')
+      expect(home.services.map((x) => x.slug).sort()).toEqual(['svc-DRAFT', 'svc-PUB'])
+      expect(home.fleet.map((x) => x.name).sort()).toEqual(['F-DRAFT', 'F-PUB'])
+      expect(home.areas.map((x) => x.name).sort()).toEqual(['A-DRAFT', 'A-PUB'])
+      expect(home.industries.map((x) => x.icon).sort()).toEqual(['I-DRAFT', 'I-PUB'])
+      expect(home.clients.map((x) => x.name).sort()).toEqual(['C-DRAFT', 'C-PUB'])
+      expect(await svc.listServices('id')).toHaveLength(2)
+      expect(await svc.listFleet('id')).toHaveLength(2)
+      expect(await svc.listGallery('id')).toHaveLength(2)
+      expect((await svc.getService('svc-DRAFT', 'en'))?.status).toBe('draft')
+    })
+
+    it('a truthy non-boolean option does not enable drafts', async () => {
+      await seedOnePerKind()
+      const svc = createPublicService(testDb(), { includeDrafts: 'yes' as unknown as boolean })
+      expect((await svc.listServices('id')).map((x) => x.slug)).toEqual(['svc-PUB'])
+    })
+  })
 })

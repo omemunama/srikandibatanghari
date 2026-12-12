@@ -1,7 +1,5 @@
 ---
 // Temporary functional home page; the final design is built in Task 16.
-import { env } from "cloudflare:workers";
-import { createPublicService, getDb } from "@sbi/core";
 import type { Locale } from "@sbi/shared";
 import Base from "../layouts/Base.astro";
 import { t } from "../i18n/ui";
@@ -11,7 +9,9 @@ interface Props {
 }
 
 const { locale } = Astro.props;
-const home = await createPublicService(getDb(env.DB)).getHome(locale);
+// Public pages never build the service themselves: src/middleware.ts puts it on locals
+// (drafts only for ?preview=1 plus a valid admin session) and adds the preview headers.
+const home = await Astro.locals.service.getHome(locale);
 const companyName = home.settings?.companyName ?? "PT Srikandi Batanghari Indonesia";
 const tagline = home.settings?.tagline;
 ---
