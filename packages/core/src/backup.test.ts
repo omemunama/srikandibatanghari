@@ -150,6 +150,17 @@ describe('exportDatabaseToR2', () => {
     expect(await keys()).toEqual(Array.from({ length: 8 }, (_, i) => `backups/2026-12-${String(i + 2).padStart(2, '0')}.json`))
   })
 
+  it('never prunes the key it just wrote, even when it is older than the newest 8 (manual run with an old now)', async () => {
+    for (let d = 1; d <= 8; d++) await env.BACKUPS.put(`backups/2026-12-${String(d).padStart(2, '0')}.json`, '{}')
+    const res = await exportDatabaseToR2(env, new Date('2025-06-01T00:00:00Z'))
+    expect(res.key).toBe('backups/2025-06-01.json')
+    const left = await keys()
+    expect(left).toContain('backups/2025-06-01.json')
+    // The newest 8 stay as well: the just-written key is an extra, so 9 remain.
+    expect(left).toHaveLength(KEEP_BACKUPS + 1)
+    expect((await read('backups/2025-06-01.json')).exportedAt).toBe('2025-06-01T00:00:00.000Z')
+  })
+
   it('does not fail the export when pruning fails', async () => {
     for (let d = 1; d <= 10; d++) await env.BACKUPS.put(`backups/2026-11-${String(d).padStart(2, '0')}.json`, '{}')
     const broken = {

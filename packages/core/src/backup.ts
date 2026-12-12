@@ -82,8 +82,13 @@ async function lastMigration(db: D1Database): Promise<string | null> {
   }
 }
 
-/** Keep the `KEEP_BACKUPS` newest `backups/YYYY-MM-DD.json` objects (by the date in the key); touch nothing else. */
-async function pruneBackups(bucket: R2Bucket): Promise<void> {
+/**
+ * Keep the `KEEP_BACKUPS` newest `backups/YYYY-MM-DD.json` objects (by the date in the key); touch
+ * nothing else. `justWritten` is never deleted: a manual run with an old `now` writes a key that
+ * sorts below the newest 8, and pruning it would delete the backup that was just made (the bucket
+ * then briefly holds KEEP_BACKUPS + 1 objects; the next normal run trims it).
+ */
+async function pruneBackups(bucket: R2Bucket, justWritten: string): Promise<void> {
   const keys: string[] = []
   let cursor: string | undefined
   do {
@@ -92,7 +97,7 @@ async function pruneBackups(bucket: R2Bucket): Promise<void> {
     cursor = page.truncated ? page.cursor : undefined
   } while (cursor)
   // The date is zero-padded, so lexical order is date order.
-  const stale = keys.sort().reverse().slice(KEEP_BACKUPS)
+  const stale = keys.sort().reverse().slice(KEEP_BACKUPS).filter((k) => k !== justWritten)
   for (let i = 0; i < stale.length; i += 1000) await bucket.delete(stale.slice(i, i + 1000))
 }
 
@@ -120,7 +125,7 @@ export async function exportDatabaseToR2(env: BackupEnv, now: Date): Promise<{ k
   await env.BACKUPS.put(key, JSON.stringify(file), { httpMetadata: { contentType: 'application/json' } })
 
   try {
-    await pruneBackups(env.BACKUPS)
+    await pruneBackups(env.BACKUPS, key)
   } catch (err) {
     console.error('backup prune failed', err instanceof Error ? err.name : 'unknown error')
   }

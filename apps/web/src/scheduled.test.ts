@@ -21,14 +21,28 @@ describe("runScheduledBackup", () => {
     log.mockRestore();
   });
 
-  it("logs a failure without its message and does not reject", async () => {
+  it("logs the error name and message, then rejects so the cron run is recorded as failed", async () => {
+    const failure = new TypeError("D1_ERROR: no such table: audit_log");
     const exportFn = vi.fn(async () => {
-      throw new Error("token=SECRET-VALUE");
+      throw failure;
     });
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(Promise.all(run(exportFn))).resolves.toBeDefined();
-    expect(JSON.stringify(err.mock.calls)).not.toContain("SECRET-VALUE");
+    const waited = run(exportFn);
+    expect(waited).toHaveLength(1);
+    // Rethrown (same error), not swallowed: ctx.waitUntil sees the rejection.
+    await expect(waited[0]).rejects.toBe(failure);
     expect(err).toHaveBeenCalledOnce();
+    expect(err.mock.calls[0]).toEqual(["D1 backup failed:", "TypeError", "D1_ERROR: no such table: audit_log"]);
+    err.mockRestore();
+  });
+
+  it("logs a placeholder for a non-Error rejection and still rejects", async () => {
+    const exportFn = vi.fn(async () => {
+      throw "boom";
+    });
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(run(exportFn)[0]).rejects.toBe("boom");
+    expect(err.mock.calls[0]).toEqual(["D1 backup failed:", "unknown error"]);
     err.mockRestore();
   });
 });
