@@ -16,7 +16,13 @@ export type Session =
 export function useSession(): Session {
   const query = useQuery({
     queryKey: SESSION_KEY,
-    queryFn: () => apiFetch<{ email: string }>('/api/auth/me'),
+    queryFn: async () => {
+      const me = await apiFetch<{ email: string }>('/api/auth/me')
+      // Claim before the data reaches any component: a page mounted on a deep link reads its
+      // draft during its first render, so wiping afterwards (e.g. in an effect) is too late.
+      claimDrafts(me.email)
+      return me
+    },
     // A later 401 on any other call raises 'session-expired' instead; do not tear the shell
     // down under an admin who is mid-edit by re-checking on focus or interval.
     staleTime: Infinity,
@@ -24,9 +30,6 @@ export function useSession(): Session {
   })
 
   const email = query.data?.email
-  useEffect(() => {
-    if (email) claimDrafts(email)
-  }, [email])
 
   if (query.isPending) return { status: 'loading' }
   if (query.isError) {

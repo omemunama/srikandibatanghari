@@ -1,9 +1,11 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useFormDraft } from '../lib/useFormDraft'
 import { jsonResponse, me, mockApi, renderApp, renderWithProviders, unauthorized } from '../test-utils'
 import { menuItems } from './menu'
+import { RequireSession } from './RequireSession'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -64,18 +66,35 @@ describe('Shell', () => {
     expect(screen.getByRole('main')).toBeInTheDocument()
   })
 
-  it('restores form drafts after the session expired and the admin logged in again', async () => {
+  it('restores form drafts after the session expired and the same admin logged in again', async () => {
     function Editor() {
       const [value, setValue] = useFormDraft('editor', '')
       return <input aria-label="Judul" value={value} onChange={(e) => setValue(e.target.value)} />
     }
+    function renderEditor() {
+      return renderWithProviders(
+        <Routes>
+          <Route element={<RequireSession />}>
+            <Route path="layanan" element={<Editor />} />
+          </Route>
+        </Routes>,
+        '/layanan',
+      )
+    }
     mockApi({ 'GET /api/auth/me': me })
-    const first = renderWithProviders(<Editor />)
-    await userEvent.type(screen.getByLabelText('Judul'), 'Draf saya')
-    first.unmount()
-    // Full page navigation through Google login: fresh mount, same tab.
-    renderWithProviders(<Editor />)
+    const first = renderEditor()
+    await userEvent.type(await screen.findByLabelText('Judul'), 'Draf saya')
+
+    act(() => {
+      window.dispatchEvent(new Event('session-expired'))
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sesi berakhir, masuk lagi')
     expect(screen.getByLabelText('Judul')).toHaveValue('Draf saya')
+    first.unmount()
+
+    // Full page navigation through Google login: fresh mount and a fresh /me for the same admin.
+    renderEditor()
+    expect(await screen.findByLabelText('Judul')).toHaveValue('Draf saya')
   })
 
   it('logout calls the endpoint, clears the query cache and drafts, and returns to login', async () => {
