@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { itemSchemas, type ListKind, type Locale, type Status } from '@sbi/shared'
 import { apiFetch, ApiError } from '@/api/client'
 import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { Input, Select, Textarea } from '@/components/ui/input'
 import { FieldShell } from '@/fields/FieldShell'
 import { LocaleTabs } from '@/fields/LocaleTabs'
@@ -115,7 +116,7 @@ export function ItemForm({ kind, item }: Props) {
   const serverValues = item ? toFormValues(kind, item) : emptyValues(kind)
   const serverJson = JSON.stringify(serverValues)
   const [draft, setDraft, clearDraft] = useFormDraft<FormValues>(`${kind}:${item ? item.id : 'new'}`, serverValues)
-  const [restored] = useState(() => JSON.stringify(draft) !== serverJson)
+  const [restored, setRestored] = useState(() => JSON.stringify(draft) !== serverJson)
 
   const form = useForm<FormValues>({
     defaultValues: draft,
@@ -197,6 +198,7 @@ export function ItemForm({ kind, item }: Props) {
     }, 0)
   }
 
+  const submitting = useRef(false)
   const save = useMutation({
     mutationFn: async (status: Status) => {
       const payload = buildPayload(kind, { ...getValues(), status })
@@ -222,6 +224,9 @@ export function ItemForm({ kind, item }: Props) {
         setNotice(text)
       }
     },
+    onSettled: () => {
+      submitting.current = false
+    },
     onError: (err) => {
       if (err instanceof ApiError && err.status === 422 && err.fields) {
         const loose: string[] = []
@@ -244,14 +249,33 @@ export function ItemForm({ kind, item }: Props) {
   })
 
   function submit(status: Status) {
+    // A ref, set synchronously: key-repeat Enter or a double click can call this again before
+    // React renders `save.isPending`, and each call would otherwise POST a duplicate item.
+    if (submitting.current) return
+    submitting.current = true
     setValue('status', status)
-    void form.handleSubmit(
-      () => save.mutate(status),
-      (errors) => {
-        const [firstError] = flatten(errors)
-        if (firstError) focusControl(firstError.path)
-      },
-    )()
+    form
+      .handleSubmit(
+        () => save.mutate(status),
+        (errors) => {
+          submitting.current = false
+          const [firstError] = flatten(errors)
+          if (firstError) focusControl(firstError.path)
+        },
+      )()
+      .catch(() => {
+        submitting.current = false
+      })
+  }
+
+  /** Drop the restored draft: back to the saved item (or the empty form), and forget the stored copy. */
+  function discardDraft() {
+    clearDraft()
+    reset(serverValues)
+    slugTouched.current = !!item
+    setLooseErrors([])
+    setSubmitError(null)
+    setRestored(false)
   }
 
   // ---------------------------------------------------------------- controls
@@ -420,9 +444,14 @@ export function ItemForm({ kind, item }: Props) {
           </p>
         )}
         {restored && !notice && (
-          <p role="status" className="rounded-md border border-amber-300 bg-warning px-4 py-2 text-sm text-warning-foreground">
-            Isian yang belum disimpan dipulihkan. Periksa lalu simpan.
-          </p>
+          <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-amber-300 bg-warning px-4 py-2 text-sm text-warning-foreground">
+            <span>
+              Formulir ini berisi perubahan yang belum disimpan dari sesi sebelumnya (dipulihkan). Periksa dulu sebelum menyimpan; menyimpan item yang sudah terbit langsung mengubah situs.
+            </span>
+            <Button type="button" variant="outline" size="sm" onClick={discardDraft}>
+              Buang perubahan
+            </Button>
+          </div>
         )}
       </div>
 

@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ListKind } from '@sbi/shared'
 import { listKinds } from '@sbi/shared'
@@ -320,6 +320,81 @@ describe('ItemForm: unsaved input', () => {
     expect(closing()).toBe(false)
     await userEvent.type(title, '!')
     expect(closing()).toBe(true)
+  })
+})
+
+describe('ItemForm: discarding a restored draft', () => {
+  const leaveAndReturn = async (path: string) => {
+    const first = renderApp(path)
+    const title = await screen.findByLabelText(path.includes('baru') ? 'Judul' : 'Judul')
+    await userEvent.type(title, ' ubahan lama')
+    first.unmount()
+    renderApp(path)
+    await screen.findByLabelText('Judul')
+  }
+
+  it('edit form: banner says there are unsaved changes from an earlier session and "Buang perubahan" returns to the server state', async () => {
+    setup([ekspedisi()])
+    await leaveAndReturn('/layanan/1')
+    expect(screen.getByLabelText('Judul')).toHaveValue('Jasa Ekspedisi ubahan lama')
+    expect(screen.getByText(/belum disimpan dari sesi sebelumnya/)).toBeInTheDocument()
+    expect(window.sessionStorage.getItem('sbi-draft:services:1')).not.toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Buang perubahan' }))
+    expect(screen.getByLabelText('Judul')).toHaveValue('Jasa Ekspedisi')
+    expect(window.sessionStorage.getItem('sbi-draft:services:1')).toBeNull()
+    expect(screen.queryByText(/belum disimpan dari sesi sebelumnya/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Buang perubahan' })).not.toBeInTheDocument()
+  })
+
+  it('create form: discarding returns to the empty form', async () => {
+    setup()
+    await leaveAndReturn('/layanan/baru')
+    expect(screen.getByLabelText('Judul')).toHaveValue(' ubahan lama')
+    await userEvent.click(screen.getByRole('button', { name: 'Buang perubahan' }))
+    expect(screen.getByLabelText('Judul')).toHaveValue('')
+    expect(screen.getByLabelText('Slug (alamat halaman)')).toHaveValue('')
+    expect(window.sessionStorage.getItem('sbi-draft:services:new')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Buang perubahan' })).not.toBeInTheDocument()
+  })
+
+  it('shows no banner and no button when there is no draft', async () => {
+    setup([ekspedisi()])
+    renderApp('/layanan/1')
+    await screen.findByLabelText('Judul')
+    expect(screen.queryByText(/sesi sebelumnya/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Buang perubahan' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ItemForm: double submit', () => {
+  it('sends exactly one POST when submit fires twice in the same tick', async () => {
+    const api = createFakeApi()
+    api.install()
+    renderApp('/klien/baru')
+    await userEvent.type(await screen.findByLabelText('Nama klien'), 'PT Maju')
+    const form = screen.getByLabelText('Nama klien').closest('form')!
+    act(() => {
+      fireEvent.submit(form)
+      fireEvent.submit(form)
+    })
+    await screen.findByRole('heading', { level: 1, name: /Ubah/ })
+    expect(api.callsTo('POST', '/api/admin/clients')).toHaveLength(1)
+    expect(api.items.clients).toHaveLength(1)
+  })
+
+  it('allows submitting again after a validation failure', async () => {
+    const api = createFakeApi()
+    api.install()
+    renderApp('/klien/baru')
+    const name = await screen.findByLabelText('Nama klien')
+    const form = name.closest('form')!
+    fireEvent.submit(form)
+    await waitFor(() => expect(name).toHaveAttribute('aria-invalid', 'true'))
+    await userEvent.type(name, 'PT Maju')
+    fireEvent.submit(form)
+    await screen.findByRole('heading', { level: 1, name: /Ubah/ })
+    expect(api.callsTo('POST', '/api/admin/clients')).toHaveLength(1)
   })
 })
 
