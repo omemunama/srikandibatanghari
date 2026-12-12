@@ -1,0 +1,14 @@
+# Workers Static Assets: files under /_astro, /brand and other non-/admin paths are served by the
+# assets layer directly and never reach the Worker, so the Worker's withSecurityHeaders (src/security-headers.ts)
+# does not see them. This file gives them the headers that matter for a file. Pages, /api and /admin go
+# through the Worker and get the full set (CSP, HSTS, ...) there. HSTS is deliberately not set here: it is
+# only sent over https by the Worker. The adapter appends its immutable Cache-Control for /_astro/* below.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+
+# An SVG opened directly is a document that could run script; the logo has none, so forbid everything.
+/*.svg
+  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'

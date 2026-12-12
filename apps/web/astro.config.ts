@@ -5,6 +5,12 @@ export default defineConfig({
   output: "server",
   session: false,
   adapter: cloudflare({ imageService: "passthrough" }),
+  // The public CSP (src/security-headers.ts) is `script-src 'self'; style-src 'self'`: no inline
+  // script or style. Astro inlines small page <script>s and <style>s by default; these two settings
+  // make it always emit external files under /_astro/ instead. Do not loosen them without also
+  // changing the CSP (see docs/security-checklist.md, "Yang harus diverifikasi ulang di Task 16").
+  build: { inlineStylesheets: "never" },
+  vite: { build: { assetsInlineLimit: 0 } },
   // Indonesian at /, English at /en/. Keep in sync with src/i18n/locales.ts.
   // /admin and /api never reach Astro: routeRequest (src/router.ts) serves them first.
   i18n: {
