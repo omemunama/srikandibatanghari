@@ -1,0 +1,17 @@
+{
+  "name": "sbi",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "build": "pnpm --filter @sbi/web build",
+    "dev": "pnpm --filter @sbi/web dev"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

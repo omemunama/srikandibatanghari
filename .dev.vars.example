@@ -1,0 +1,6 @@
+# Salin ke .dev.vars (tidak di-commit). Production memakai `wrangler secret put`.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+ADMIN_EMAILS=
+APP_ORIGIN=http://localhost:4321
+MEDIA_BASE_URL=
