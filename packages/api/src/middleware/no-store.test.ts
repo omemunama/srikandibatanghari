@@ -35,7 +35,7 @@ describe('noStore', () => {
       ['/api/auth/logout', { method: 'POST', headers: { Origin: 'https://evil.test' } }, 403],
       ['/api/auth/logout', { method: 'POST', headers: { Origin: TEST_ORIGIN } }, 204],
       ['/api/auth/google', {}, 302],
-      ['/api/auth/google/callback', {}, 400],
+      ['/api/auth/google/callback', {}, 302],
     ]
     for (const [path, init, status] of cases) {
       const res = await app.request(path, init, testEnv())

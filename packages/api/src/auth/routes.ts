@@ -1,6 +1,6 @@
 import { getDb } from '@sbi/core'
 import { generateCodeVerifier, generateState } from 'arctic'
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { getCookie } from 'hono/cookie'
 import type { Env } from '../env'
 import { clientIp, rateLimit } from '../middleware/rate-limit'
@@ -17,6 +17,19 @@ const OAUTH_COOKIE_MAX_AGE_SEC = 10 * 60
 const AFTER_LOGIN = '/admin/'
 
 export const LOGIN_RATE_LIMIT = { limit: 10, windowSec: 60 }
+
+/** Codes the admin Login page maps to a message (apps/admin/src/pages/Login.tsx). */
+type LoginErrorCode = 'forbidden' | 'invalid_state' | 'oauth_failed' | 'rate_limited'
+
+/**
+ * A failed callback is a full-page navigation from Google, so send the browser back to the
+ * login screen instead of showing raw JSON. Fixed relative path plus a code from a closed
+ * set: nothing from the request reaches the Location header.
+ */
+function loginError(c: Context, code: LoginErrorCode): Response {
+  c.header('Cache-Control', 'no-store')
+  return c.redirect(`/admin/login?error=${code}`, 302)
+}
 
 /** Short-lived OAuth cookie, sent back only to the callback path. */
 function oauthCookie(name: string, value: string, secure: boolean, maxAgeSec = OAUTH_COOKIE_MAX_AGE_SEC): string {
@@ -40,9 +53,10 @@ export function authRoutes(o: { google?: GoogleClientFactory } = {}) {
   const app = new Hono<{ Bindings: Env; Variables: { adminEmail: string } }>()
 
   // Login start + callback share one bucket per client IP.
-  const loginLimit = rateLimit({ key: (c) => `auth:login:${clientIp(c)}`, ...LOGIN_RATE_LIMIT })
-  app.use('/google', loginLimit)
-  app.use('/google/callback', loginLimit)
+  // The callback is a browser navigation, so its over-limit answer is a redirect to the login page.
+  const loginKey = (c: Context) => `auth:login:${clientIp(c)}`
+  app.use('/google', rateLimit({ key: loginKey, ...LOGIN_RATE_LIMIT }))
+  app.use('/google/callback', rateLimit({ key: loginKey, ...LOGIN_RATE_LIMIT, onLimited: (c) => loginError(c, 'rate_limited') }))
 
   app.get('/google', (c) => {
     const secure = isSecureOrigin(c.env)
@@ -56,6 +70,8 @@ export function authRoutes(o: { google?: GoogleClientFactory } = {}) {
 
   app.get('/google/callback', async (c) => {
     const secure = isSecureOrigin(c.env)
+    // Failures redirect to the login page; headers set via c.header() (cookie clearing) still apply.
+    const fail = (code: LoginErrorCode) => loginError(c, code)
     // The state/verifier pair is single-use: clear it whatever the outcome.
     c.header('Set-Cookie', oauthCookie(STATE_COOKIE, '', secure, 0), { append: true })
     c.header('Set-Cookie', oauthCookie(VERIFIER_COOKIE, '', secure, 0), { append: true })
@@ -65,20 +81,20 @@ export function authRoutes(o: { google?: GoogleClientFactory } = {}) {
     const storedState = getCookie(c, STATE_COOKIE)
     const verifier = getCookie(c, VERIFIER_COOKIE)
     if (c.req.query('error') || !code || !state || !storedState || !verifier || !timingSafeEqual(state, storedState)) {
-      return c.json({ error: { code: 'invalid_state' } }, 400)
+      return fail('invalid_state')
     }
 
     let idToken: string
     try {
       idToken = (await google(c.env).validateAuthorizationCode(code, verifier)).idToken()
     } catch {
-      return c.json({ error: { code: 'oauth_failed' } }, 400)
+      return fail('oauth_failed')
     }
 
     const identity = readGoogleIdentity(idToken, c.env.GOOGLE_CLIENT_ID)
-    if (!identity) return c.json({ error: { code: 'oauth_failed' } }, 400)
+    if (!identity) return fail('oauth_failed')
     if (!isAllowedAdmin(identity.email, identity.emailVerified, c.env.ADMIN_EMAILS)) {
-      return c.json({ error: { code: 'forbidden' } }, 403)
+      return fail('forbidden')
     }
 
     const { token } = await createSession(getDb(c.env.DB), normalizeEmail(identity.email))

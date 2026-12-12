@@ -24,6 +24,8 @@ export function rateLimit<E extends { Bindings: Env } = { Bindings: Env }>(o: {
   key: (c: Context<E>) => string
   limit: number
   windowSec: number
+  /** Builds the over-limit response (default: JSON 429). `Retry-After` is set either way. */
+  onLimited?: (c: Context<E>) => Response
 }): MiddlewareHandler<E> {
   const windowMs = o.windowSec * 1000
   return async (c, next) => {
@@ -32,7 +34,7 @@ export function rateLimit<E extends { Bindings: Env } = { Bindings: Env }>(o: {
     const row = await c.env.DB.prepare(HIT_SQL).bind(o.key(c), windowStart).first<{ count: number }>()
     if ((row?.count ?? Infinity) > o.limit) {
       c.header('Retry-After', String(Math.max(1, Math.ceil((windowStart + windowMs - now) / 1000))))
-      return c.json({ error: { code: 'rate_limited' } }, 429)
+      return o.onLimited ? o.onLimited(c) : c.json({ error: { code: 'rate_limited' } }, 429)
     }
     return next()
   }

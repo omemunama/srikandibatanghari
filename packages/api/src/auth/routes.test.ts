@@ -76,46 +76,60 @@ describe('GET /api/auth/google', () => {
   })
 })
 
+/** A failed callback: 302 to a fixed same-origin login URL, uncacheable, no session cookie, state cookies cleared. */
+function expectLoginError(res: Response, code: string) {
+  expect(res.status).toBe(302)
+  expect(res.headers.get('Location')).toBe(`/admin/login?error=${code}`)
+  expect(res.headers.get('Cache-Control')).toBe('no-store')
+  expect(setCookies(res).some((c) => c.startsWith(`${sessionCookieName(false)}=`) && !c.includes('Max-Age=0'))).toBe(false)
+}
+
 describe('GET /api/auth/google/callback', () => {
   const db = testDb()
   beforeEach(() => resetAuthTables(db))
 
-  it('callback rejects state mismatch with 400', async () => {
+  it('callback redirects a state mismatch to the login page with invalid_state', async () => {
     const google = mockGoogle()
     const app = createApi({ google: google.factory })
     const { cookies } = await startLogin(app)
     const res = await callback(app, 'code=abc&state=wrong-state', cookies)
-    expect(res.status).toBe(400)
-    expect(await res.json()).toEqual({ error: { code: 'invalid_state' } })
+    expectLoginError(res, 'invalid_state')
     expect(google.validate).not.toHaveBeenCalled()
     expect(await db.select().from(schema.adminSession)).toHaveLength(0)
   })
 
-  it('rejects a callback without the state/verifier cookies, or without code, with 400', async () => {
+  it('failure redirects clear the state/verifier cookies and never echo request values into Location', async () => {
+    const app = createApi({ google: mockGoogle().factory })
+    const { cookies } = await startLogin(app)
+    const res = await callback(app, 'code=abc&state=wrong&error=%2F%2Fevil.test&redirect=https%3A%2F%2Fevil.test', cookies)
+    expectLoginError(res, 'invalid_state')
+    expect(setCookies(res).filter((c) => c.includes('Path=/api/auth/google/callback') && c.includes('Max-Age=0'))).toHaveLength(2)
+  })
+
+  it('redirects a callback without the state/verifier cookies, without code, or with a Google error to invalid_state', async () => {
     const google = mockGoogle()
     const app = createApi({ google: google.factory })
     const { state, cookies } = await startLogin(app)
-    expect((await callback(app, `code=abc&state=${state}`, '')).status).toBe(400)
-    expect((await callback(app, `state=${state}`, cookies)).status).toBe(400)
-    expect((await callback(app, `error=access_denied&state=${state}`, cookies)).status).toBe(400)
+    expectLoginError(await callback(app, `code=abc&state=${state}`, ''), 'invalid_state')
+    expectLoginError(await callback(app, `state=${state}`, cookies), 'invalid_state')
+    expectLoginError(await callback(app, `error=access_denied&state=${state}`, cookies), 'invalid_state')
     expect(google.validate).not.toHaveBeenCalled()
   })
 
-  it('callback rejects non-allowlisted email with 403 and creates no session', async () => {
+  it('callback redirects a non-allowlisted email to forbidden and creates no session', async () => {
     const google = mockGoogle(googleClaims({ email: 'intruder@example.com' }))
     const app = createApi({ google: google.factory })
     const { state, cookies } = await startLogin(app)
     const res = await callback(app, `code=abc&state=${state}`, cookies)
-    expect(res.status).toBe(403)
-    expect(await res.json()).toEqual({ error: { code: 'forbidden' } })
+    expectLoginError(res, 'forbidden')
     expect(await db.select().from(schema.adminSession)).toHaveLength(0)
     expect(setCookies(res).some((c) => c.startsWith(`${sessionCookieName(false)}=`) && !c.includes('Max-Age=0'))).toBe(false)
   })
 
-  it('rejects an allowlisted but unverified email with 403 and creates no session', async () => {
+  it('redirects an allowlisted but unverified email to forbidden and creates no session', async () => {
     const app = createApi({ google: mockGoogle(googleClaims({ email_verified: false })).factory })
     const { state, cookies } = await startLogin(app)
-    expect((await callback(app, `code=abc&state=${state}`, cookies)).status).toBe(403)
+    expectLoginError(await callback(app, `code=abc&state=${state}`, cookies), 'forbidden')
     expect(await db.select().from(schema.adminSession)).toHaveLength(0)
   })
 
@@ -123,18 +137,18 @@ describe('GET /api/auth/google/callback', () => {
     const env = testEnv({ ADMIN_EMAILS: '' })
     const app = createApi({ google: mockGoogle().factory })
     const { state, cookies } = await startLogin(app, env)
-    expect((await callback(app, `code=abc&state=${state}`, cookies, env)).status).toBe(403)
+    expectLoginError(await callback(app, `code=abc&state=${state}`, cookies, env), 'forbidden')
     expect(await db.select().from(schema.adminSession)).toHaveLength(0)
   })
 
-  it('rejects a failed code exchange with 400 and an id token for another client with 400', async () => {
+  it('redirects a failed code exchange and an id token for another client to oauth_failed', async () => {
     const failing = createApi({ google: mockGoogle(new Error('invalid_grant')).factory })
     const a = await startLogin(failing)
-    expect((await callback(failing, `code=abc&state=${a.state}`, a.cookies)).status).toBe(400)
+    expectLoginError(await callback(failing, `code=abc&state=${a.state}`, a.cookies), 'oauth_failed')
 
     const wrongAud = createApi({ google: mockGoogle(googleClaims({ aud: 'someone-else' })).factory })
     const b = await startLogin(wrongAud)
-    expect((await callback(wrongAud, `code=abc&state=${b.state}`, b.cookies)).status).toBe(400)
+    expectLoginError(await callback(wrongAud, `code=abc&state=${b.state}`, b.cookies), 'oauth_failed')
     expect(await db.select().from(schema.adminSession)).toHaveLength(0)
   })
 
@@ -205,6 +219,9 @@ describe('/api/auth/me and /api/auth/logout', () => {
     const headers = { 'CF-Connecting-IP': '203.0.113.9' }
     for (let i = 0; i < 10; i++) expect((await app.request('/api/auth/google', { headers }, testEnv())).status).toBe(302)
     expect((await app.request('/api/auth/google', { headers }, testEnv())).status).toBe(429)
-    expect((await app.request('/api/auth/google/callback', { headers }, testEnv())).status).toBe(429)
+    // The callback is a browser navigation: over the limit it redirects to the login page.
+    const cb = await app.request('/api/auth/google/callback', { headers }, testEnv())
+    expectLoginError(cb, 'rate_limited')
+    expect(cb.headers.get('Retry-After')).not.toBeNull()
   })
 })

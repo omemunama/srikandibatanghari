@@ -98,13 +98,22 @@ export function createMediaService(db: Db) {
      */
     async remove(id: number, actor: string): Promise<RemoveResult> {
       const free = and(eq(t.media.id, id), not(inUse(sql`${id}`)))
-      const [, deleted] = (await batch([
-        // insert ... select with every audit_log column in table order (id null → autoincrement).
-        db
-          .insert(t.auditLog)
-          .select(sql`select null, ${actor}, 'delete', 'media', ${String(id)}, ${Date.now()} from ${t.media} where ${free}`) as unknown as BatchItem<'sqlite'>,
-        db.delete(t.media).where(free).returning({ key: t.media.key }) as unknown as BatchItem<'sqlite'>,
-      ])) as unknown as [unknown, { key: string }[]]
+      // Both statements are prepared by Drizzle and run in one D1 batch. The audit insert names
+      // its columns (`insert into audit_log (actor_email, ...) select ...`): Drizzle's own
+      // insert-select emits every table column positionally, so a column added to audit_log
+      // later would break this DELETE. Its row exists only if the delete below will run.
+      const pick = db
+        .select({ actor: sql`${actor}`, action: sql`'delete'`, entity: sql`'media'`, entityId: sql`${String(id)}`, at: sql`${Date.now()}` })
+        .from(t.media)
+        .where(free)
+        .toSQL()
+      const audit = db.$client.prepare(`insert into audit_log (actor_email, action, entity, entity_id, at) ${pick.sql}`)
+      const del = db.delete(t.media).where(free).returning({ key: t.media.key }).toSQL()
+      const [, deleteResult] = await db.$client.batch<{ key: string }>([
+        audit.bind(...pick.params),
+        db.$client.prepare(del.sql).bind(...del.params),
+      ])
+      const deleted = deleteResult!.results
       if (deleted[0]) return { status: 'deleted', key: deleted[0].key }
       return (await this.get(id)) ? { status: 'in_use' } : { status: 'not_found' }
     },
