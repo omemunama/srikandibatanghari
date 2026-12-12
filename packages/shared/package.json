@@ -8,7 +8,8 @@
     "./locale": "./src/locale.ts",
     "./kinds": "./src/kinds.ts",
     "./validation": "./src/validation.ts",
-    "./contact": "./src/contact.ts"
+    "./contact": "./src/contact.ts",
+    "./media-rules": "./src/media-rules.ts"
   },
   "devDependencies": {
     "vitest": "^5.1.2"

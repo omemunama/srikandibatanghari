@@ -38,7 +38,7 @@ async function readJson(c: Ctx): Promise<{ value: unknown } | { error: Response 
 }
 
 /** Ids are positive integers; anything else cannot exist, so it is a plain 404. */
-function parseId(raw: string): number | null {
+export function parseId(raw: string): number | null {
   if (!/^[1-9]\d{0,14}$/.test(raw)) return null
   return Number(raw)
 }

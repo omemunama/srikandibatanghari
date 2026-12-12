@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@sbi/core": "workspace:*",
+    "@sbi/shared": "workspace:*",
     "arctic": "^3.7.0",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.1"

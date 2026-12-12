@@ -10,7 +10,8 @@
     "./public-service": "./src/public-service.ts",
     "./sanitize": "./src/sanitize.ts",
     "./audit": "./src/audit.ts",
-    "./admin-service": "./src/admin-service.ts"
+    "./admin-service": "./src/admin-service.ts",
+    "./media-service": "./src/media-service.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate",

@@ -17,6 +17,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@sbi/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -70,6 +73,9 @@ importers:
       '@sbi/core':
         specifier: workspace:*
         version: link:../core
+      '@sbi/shared':
+        specifier: workspace:*
+        version: link:../shared
       arctic:
         specifier: ^3.7.0
         version: 3.7.0

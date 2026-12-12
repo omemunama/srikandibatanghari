@@ -18,5 +18,14 @@
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "../../packages/core/migrations"
     }
+  ],
+  "r2_buckets": [
+    {
+      // Uploaded images (media/<yyyy>/<uuid>.<ext>). Placeholder name; create the bucket with
+      // `wrangler r2 bucket create sbi-media` at launch. Local dev uses Wrangler's simulated R2.
+      // Never enable public listing; production serves objects via the media subdomain.
+      "binding": "MEDIA",
+      "bucket_name": "sbi-media"
+    }
   ]
 }

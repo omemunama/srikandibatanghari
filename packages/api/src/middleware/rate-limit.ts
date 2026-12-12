@@ -16,12 +16,15 @@ ON CONFLICT(key) DO UPDATE SET
   window_start = MAX(rate_limit.window_start, excluded.window_start)
 RETURNING count`
 
-/** Fixed-window limiter backed by the D1 `rate_limit` table. */
-export function rateLimit(o: {
-  key: (c: Context<{ Bindings: Env }>) => string
+/**
+ * Fixed-window limiter backed by the D1 `rate_limit` table. Generic over the
+ * app env so a key can use context variables (e.g. the admin email).
+ */
+export function rateLimit<E extends { Bindings: Env } = { Bindings: Env }>(o: {
+  key: (c: Context<E>) => string
   limit: number
   windowSec: number
-}): MiddlewareHandler<{ Bindings: Env }> {
+}): MiddlewareHandler<E> {
   const windowMs = o.windowSec * 1000
   return async (c, next) => {
     const now = Date.now()
