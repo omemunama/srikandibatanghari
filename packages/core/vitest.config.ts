@@ -15,6 +15,7 @@ export default defineConfig(async () => {
           compatibilityDate: '2026-12-01',
           compatibilityFlags: ['nodejs_compat'],
           d1Databases: ['DB'],
+          r2Buckets: ['BACKUPS'],
           bindings: { TEST_MIGRATIONS: migrations },
         },
       }),

@@ -9,6 +9,7 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
   return {
     DB: env.DB,
     MEDIA: env.MEDIA,
+    BACKUPS: env.BACKUPS,
     GOOGLE_CLIENT_ID: 'test-client-id.apps.googleusercontent.com',
     GOOGLE_CLIENT_SECRET: 'test-client-secret',
     ADMIN_EMAILS: 'admin@example.com, Second.Admin@Example.com',

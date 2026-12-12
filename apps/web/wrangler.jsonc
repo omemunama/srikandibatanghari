@@ -26,6 +26,19 @@
       // Never enable public listing; production serves objects via the media subdomain.
       "binding": "MEDIA",
       "bucket_name": "sbi-media"
+    },
+    {
+      // Weekly D1 exports (backups/YYYY-MM-DD.json, newest 8 kept). A SEPARATE bucket on purpose:
+      // the media subdomain exposes the whole media bucket publicly, and a backup holds the audit
+      // log and all content. Never attach a custom domain or enable r2.dev on it. Placeholder name;
+      // create it with `wrangler r2 bucket create sbi-backups` at launch.
+      "binding": "BACKUPS",
+      "bucket_name": "sbi-backups"
     }
-  ]
+  ],
+  "triggers": {
+    // Sundays 19:00 UTC = Monday 02:00 WIB (UTC+7), the quietest hour for the admins. Weekly is
+    // enough for a rarely edited site; D1 Time Travel covers the last 7 days point-in-time.
+    "crons": ["0 19 * * 0"]
+  }
 }

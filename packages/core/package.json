@@ -11,7 +11,8 @@
     "./sanitize": "./src/sanitize.ts",
     "./audit": "./src/audit.ts",
     "./admin-service": "./src/admin-service.ts",
-    "./media-service": "./src/media-service.ts"
+    "./media-service": "./src/media-service.ts",
+    "./backup": "./src/backup.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate",
