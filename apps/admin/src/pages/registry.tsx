@@ -1,13 +1,14 @@
 import type { ReactElement } from 'react'
+import { isListKind } from '@sbi/shared'
 import { menuItems, type MenuKind } from '@/layout/menu'
+import { ListPage } from './list/ListPage'
 import { PlaceholderPage } from './Placeholder'
 
 /**
- * Real pages by menu kind. Tasks 13-15 add entries here, e.g. `services: <ListPage kind="services" />`;
- * any kind without an entry renders the "Segera hadir" placeholder.
+ * Real pages by menu kind. The six list kinds share one ListPage; the singletons
+ * (settings, about) keep the placeholder until Task 14.
  */
-const pages: Partial<Record<MenuKind, ReactElement>> = {}
-
 export function pageFor(kind: MenuKind): ReactElement {
-  return pages[kind] ?? <PlaceholderPage title={menuItems.find((m) => m.kind === kind)!.label} />
+  if (isListKind(kind)) return <ListPage kind={kind} />
+  return <PlaceholderPage title={menuItems.find((m) => m.kind === kind)!.label} />
 }

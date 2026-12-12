@@ -108,4 +108,16 @@ describe('apiFetch', () => {
     await apiFetch('/api/x', { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/merge-patch+json' } })
     expect(new Headers(fetchMock.mock.calls[0][1].headers).get('Content-Type')).toBe('application/merge-patch+json')
   })
+
+  it('exposes Retry-After (seconds) on a 429', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ error: { code: 'rate_limited' } }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json', 'Retry-After': '17' },
+      }),
+    )
+    const err = await apiFetch('/api/admin/media', { method: 'POST' }).then(unexpectedSuccess, (e: ApiError) => e)
+    expect(err.status).toBe(429)
+    expect(err.retryAfter).toBe(17)
+  })
 })

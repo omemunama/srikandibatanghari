@@ -1,10 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { isListKind, type ListKind } from '@sbi/shared'
 import { RequireSession } from '@/layout/RequireSession'
 import { defaultMenuPath, menuItems } from '@/layout/menu'
 import { createQueryClient } from '@/lib/queryClient'
 import { LoginPage } from '@/pages/Login'
+import { EditItemPage, NewItemPage } from '@/pages/list/ItemPage'
 import { pageFor } from '@/pages/registry'
 
 export function AppRoutes() {
@@ -16,6 +18,13 @@ export function AppRoutes() {
         {menuItems.map((item) => (
           <Route key={item.path} path={item.path} element={pageFor(item.kind)} />
         ))}
+        {menuItems.filter((item) => isListKind(item.kind)).flatMap((item) => {
+          const kind = item.kind as ListKind
+          return [
+            <Route key={`${item.path}/baru`} path={`${item.path}/baru`} element={<NewItemPage kind={kind} />} />,
+            <Route key={`${item.path}/:id`} path={`${item.path}/:id`} element={<EditItemPage kind={kind} />} />,
+          ]
+        })}
         <Route path="*" element={<p>Halaman tidak ditemukan</p>} />
       </Route>
     </Routes>

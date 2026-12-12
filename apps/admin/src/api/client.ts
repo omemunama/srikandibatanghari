@@ -3,13 +3,16 @@ export class ApiError extends Error {
   status: number
   code: string
   fields?: Record<string, string>
+  /** Seconds from the Retry-After header (429), when the server sent one. */
+  retryAfter?: number
 
-  constructor(status: number, code: string, message?: string, fields?: Record<string, string>) {
+  constructor(status: number, code: string, message?: string, fields?: Record<string, string>, retryAfter?: number) {
     super(message ?? code)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     if (fields) this.fields = fields
+    if (retryAfter !== undefined) this.retryAfter = retryAfter
   }
 }
 
@@ -45,7 +48,8 @@ async function failure(res: Response): Promise<ApiError> {
   } catch {
     // Not JSON (HTML error page, empty body): keep the generic code.
   }
-  return new ApiError(res.status, code, message, fields)
+  const retryAfter = Number.parseInt(res.headers.get('Retry-After') ?? '', 10)
+  return new ApiError(res.status, code, message, fields, retryAfter > 0 ? retryAfter : undefined)
 }
 
 /**
