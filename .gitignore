@@ -6,3 +6,5 @@ dist
 .dev.vars
 .astro
 apps/web/public/admin
+
+.local-assets
