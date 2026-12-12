@@ -1,0 +1,32 @@
+---
+import type { Locale } from "@sbi/shared";
+import { alternateLinks, localePath } from "../i18n/hreflang";
+import { appOrigin } from "../lib/origin";
+
+interface Props {
+  locale: Locale;
+  title: string;
+  description?: string;
+  /** Path of this page without the locale prefix, e.g. "/" or "/layanan/sewa-tongkang". */
+  path: string;
+}
+
+const { locale, title, description, path } = Astro.props;
+const origin = appOrigin();
+const alternates = alternateLinks(origin, path);
+const canonical = `${origin}${localePath(locale, path)}`;
+---
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    <link rel="canonical" href={canonical} />
+    {alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

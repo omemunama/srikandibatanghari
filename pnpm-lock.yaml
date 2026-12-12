@@ -45,6 +45,12 @@ importers:
       '@sbi/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@sbi/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@sbi/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       astro:
         specifier: 7.5.0
         version: 7.5.0(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
@@ -90,6 +96,9 @@ importers:
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))

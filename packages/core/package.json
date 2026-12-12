@@ -11,7 +11,8 @@
   },
   "scripts": {
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local --config ../../apps/web/wrangler.jsonc"
+    "db:migrate:local": "wrangler d1 migrations apply DB --local --config ../../apps/web/wrangler.jsonc",
+    "db:seed:local": "tsx scripts/seed-local.ts"
   },
   "dependencies": {
     "@sbi/shared": "workspace:*",
@@ -21,6 +22,7 @@
     "@cloudflare/vitest-plugin": "^1.11.3",
     "@cloudflare/workers-types": "^5.20261210.1",
     "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15",
     "vitest": "^5.1.2",
     "wrangler": "^4.125.0"
   }

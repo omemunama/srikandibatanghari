@@ -1,0 +1,36 @@
+---
+// Temporary functional home page; the final design is built in Task 16.
+import { env } from "cloudflare:workers";
+import { createPublicService, getDb } from "@sbi/core";
+import type { Locale } from "@sbi/shared";
+import Base from "../layouts/Base.astro";
+import { t } from "../i18n/ui";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const home = await createPublicService(getDb(env.DB)).getHome(locale);
+const companyName = home.settings?.companyName ?? "PT Srikandi Batanghari Indonesia";
+const tagline = home.settings?.tagline;
+---
+<Base
+  locale={locale}
+  title={companyName}
+  description={home.settings?.seoDescription ?? tagline ?? undefined}
+  path="/"
+>
+  <main>
+    <h1>{companyName}</h1>
+    {tagline && <p>{tagline}</p>}
+    {home.services.length > 0 && (
+      <section aria-labelledby="services-heading">
+        <h2 id="services-heading">{t(locale, "home.services")}</h2>
+        <ul>
+          {home.services.map((service) => <li>{service.title}</li>)}
+        </ul>
+      </section>
+    )}
+  </main>
+</Base>
