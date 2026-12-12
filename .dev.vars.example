@@ -1,6 +1,19 @@
-# Salin ke .dev.vars (tidak di-commit). Production memakai `wrangler secret put`.
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-ADMIN_EMAILS=
+# Salin ke apps/web/.dev.vars (di samping wrangler.jsonc; tidak di-commit).
+# Production memakai `wrangler secret put`, bukan file ini.
+# Isi di bawah hanya contoh/placeholder; jangan pernah menulis kredensial asli di sini.
+
+# Google OAuth (Google Cloud Console > APIs & Services > Credentials > OAuth client ID,
+# tipe "Web application"). Buat klien OAuth KHUSUS LOKAL, terpisah dari production.
+# Authorized redirect URI untuk lokal: http://localhost:4321/api/auth/google/callback
+GOOGLE_CLIENT_ID=your-local-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-local-client-secret
+
+# Email admin yang boleh login, dipisah koma (tidak peka huruf besar/kecil).
+# Kosong = tidak ada yang boleh login. Email juga harus terverifikasi di Google.
+ADMIN_EMAILS=admin@example.com
+
+# Origin situs. Dipakai untuk redirect URI OAuth, cek header Origin, dan atribut
+# cookie Secure (aktif hanya bila https://). Lokal: http://localhost:4321
 APP_ORIGIN=http://localhost:4321
+
 MEDIA_BASE_URL=
