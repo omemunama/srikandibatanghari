@@ -1,7 +1,6 @@
-import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Suspense, lazy, useEffect, useId, useRef, useState } from 'react'
-import { Controller, useForm, type FieldErrors, type Resolver } from 'react-hook-form'
+import { Controller, useForm, type Resolver } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { itemSchemas, type ListKind, type Locale, type Status } from '@sbi/shared'
 import { apiFetch, ApiError } from '@/api/client'
@@ -13,6 +12,7 @@ import { LocaleTabs } from '@/fields/LocaleTabs'
 import { MediaPicker } from '@/fields/MediaPicker'
 import { StatusToggle } from '@/fields/StatusToggle'
 import { describeError, fieldMessage } from '@/lib/errors'
+import { flatten, getIn, indonesianResolver, localeOfPath, type FlatError } from '@/lib/formErrors'
 import { useFormDraft } from '@/lib/useFormDraft'
 import {
   LOCALES,
@@ -46,29 +46,6 @@ const TITLE_PATH = 'translations.id.title'
 
 // ------------------------------------------------------------------ errors
 
-type FlatError = { path: string; message: string }
-
-/** Every leaf error of a react-hook-form error tree, as dotted paths. */
-function flatten(errors: FieldErrors, prefix = ''): FlatError[] {
-  const out: FlatError[] = []
-  for (const [key, value] of Object.entries(errors)) {
-    if (!value || key === 'ref') continue
-    const path = prefix ? `${prefix}.${key}` : key
-    const node = value as { message?: unknown; type?: unknown }
-    if (typeof node.message === 'string' && typeof node.type === 'string') out.push({ path, message: node.message })
-    else out.push(...flatten(value as FieldErrors, path))
-  }
-  return out
-}
-
-const getIn = (source: unknown, path: string): unknown =>
-  path.split('.').reduce<unknown>((value, key) => (value as Record<string, unknown> | undefined)?.[key], source)
-
-const localeOfPath = (path: string): Locale | null => {
-  const m = path.match(/^translations\.(id|en)\./)
-  return m ? (m[1] as Locale) : null
-}
-
 /** Names the form renders. A server error for any other key goes to the summary. */
 function knownPaths(kind: ListKind): Set<string> {
   const paths = new Set<string>()
@@ -77,30 +54,9 @@ function knownPaths(kind: ListKind): Set<string> {
   return paths
 }
 
-/** Zod's messages are Indonesian; the rest of zod's defaults are not. Empty required fields read "Wajib diisi". */
 function resolverFor(kind: ListKind): Resolver<FormValues> {
-  const base = zodResolver(itemSchemas[kind] as never) as unknown as Resolver<FormValues>
   const required = new Set(kindConfigs[kind].fields.filter((f) => f.required === 'always').map((f) => f.name))
-  return async (values, context, options) => {
-    const result = await base(values, context, options)
-    if (!result.errors || Object.keys(result.errors).length === 0) return result
-    const fix = (errors: FieldErrors, prefix = ''): FieldErrors => {
-      const out: Record<string, unknown> = {}
-      for (const [key, value] of Object.entries(errors)) {
-        const path = prefix ? `${prefix}.${key}` : key
-        const node = value as { message?: unknown; type?: unknown } | undefined
-        if (node && typeof node.message === 'string' && typeof node.type === 'string') {
-          const raw = getIn(values, path)
-          const empty = raw === '' || raw === null || raw === undefined
-          out[key] = { ...node, message: empty && required.has(path) ? 'Wajib diisi' : fieldMessage(node.message) }
-        } else if (node) {
-          out[key] = fix(node as FieldErrors, path)
-        }
-      }
-      return out as FieldErrors
-    }
-    return { ...result, errors: fix(result.errors) } as typeof result
-  }
+  return indonesianResolver<FormValues>(itemSchemas[kind], { required })
 }
 
 // ------------------------------------------------------------------ form

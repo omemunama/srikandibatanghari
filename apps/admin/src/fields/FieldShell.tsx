@@ -17,16 +17,21 @@ type Props = {
   required?: 'id' | 'always'
   hint?: string
   error?: string
+  /** Live result shown under the control (e.g. the link a phone number produces); read out with the field. */
+  preview?: ReactNode
+  /** Announce the error as soon as it appears (role="alert"), not only when the field is focused. */
+  announce?: boolean
   children: (props: ControlProps, labelId: string) => ReactNode
 }
 
 /** Label, help text and error message around one control, wired with aria-describedby. */
-export function FieldShell({ id, label, labelKind = 'native', required, hint, error, children }: Props) {
+export function FieldShell({ id, label, labelKind = 'native', required, hint, error, preview, announce, children }: Props) {
   const labelId = `${id}-label`
   const hintId = hint ? `${id}-hint` : undefined
+  const previewId = preview ? `${id}-preview` : undefined
   const errorId = error ? `${id}-error` : undefined
   const requiredId = required ? `${id}-required` : undefined
-  const describedBy = [hintId, requiredId, errorId].filter(Boolean).join(' ') || undefined
+  const describedBy = [hintId, previewId, requiredId, errorId].filter(Boolean).join(' ') || undefined
   const labelClass = cn('text-sm font-medium', required && "after:ml-0.5 after:text-destructive after:content-['*']")
 
   return (
@@ -56,13 +61,18 @@ export function FieldShell({ id, label, labelKind = 'native', required, hint, er
         },
         labelId,
       )}
+      {preview && (
+        <div id={previewId} className="text-sm">
+          {preview}
+        </div>
+      )}
       {hint && (
         <p id={hintId} className="whitespace-pre-line text-xs text-muted-foreground">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="text-sm text-destructive">
+        <p id={errorId} role={announce ? 'alert' : undefined} className="text-sm text-destructive">
           {error}
         </p>
       )}

@@ -1,14 +1,15 @@
 import type { ReactElement } from 'react'
 import { isListKind } from '@sbi/shared'
-import { menuItems, type MenuKind } from '@/layout/menu'
+import type { MenuKind } from '@/layout/menu'
 import { ListPage } from './list/ListPage'
-import { PlaceholderPage } from './Placeholder'
+import { AboutPage } from './about/AboutPage'
+import { SettingsPage } from './settings/SettingsPage'
 
 /**
- * Real pages by menu kind. The six list kinds share one ListPage; the singletons
- * (settings, about) keep the placeholder until Task 14.
+ * Real pages by menu kind. The six list kinds share one ListPage; the two singletons
+ * (settings, about) each have their own screen.
  */
 export function pageFor(kind: MenuKind): ReactElement {
   if (isListKind(kind)) return <ListPage kind={kind} />
-  return <PlaceholderPage title={menuItems.find((m) => m.kind === kind)!.label} />
+  return kind === 'settings' ? <SettingsPage /> : <AboutPage />
 }
