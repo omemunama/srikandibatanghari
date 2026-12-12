@@ -1,5 +1,5 @@
 import { asc } from 'drizzle-orm'
-import { schema } from '@sbi/core'
+import { createPublicService, schema } from '@sbi/core'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { TEST_ORIGIN, resetAuthTables, resetContent, testDb, testEnv } from '../../test/helpers'
 import { createApi } from '../app'
@@ -282,8 +282,216 @@ describe('admin content routes', () => {
     )
   })
 
-  it('does not swallow other /api/admin routes', async () => {
-    const res = await call('/api/admin/settings')
-    expect(res.status).toBe(404)
+  it('the :kind registry does not shadow settings and about, and they do not leak into it', async () => {
+    for (const path of ['/api/admin/settings', '/api/admin/about']) {
+      const res = await call(path)
+      expect(res.status, path).toBe(200)
+      expect(await res.json()).toHaveProperty('item')
+    }
+    // only the list kinds have ids, creation and reorder
+    for (const [method, path] of [
+      ['GET', '/api/admin/settings/1'],
+      ['PUT', '/api/admin/settings/1'],
+      ['PUT', '/api/admin/settings/reorder'],
+      ['POST', '/api/admin/settings'],
+      ['DELETE', '/api/admin/settings'],
+      ['GET', '/api/admin/about/1'],
+      ['POST', '/api/admin/about'],
+      ['DELETE', '/api/admin/about'],
+      ['GET', '/api/admin/settingsx'],
+    ] as const) {
+      const res = await call(path, { method, body: {} })
+      expect(res.status, `${method} ${path}`).toBe(404)
+      expect(await res.json()).toEqual({ error: { code: 'not_found' } })
+    }
+  })
+})
+
+const settingsBody = (over: Record<string, unknown> = {}) => ({
+  companyName: 'PT Srikandi Batanghari Indonesia',
+  whatsapp: '0878-7261-1698',
+  email: 'info@srikandibatanghari.co.id',
+  translations: { id: { tagline: 'Logistik tambang' }, en: { tagline: 'Mining logistics' } },
+  ...over,
+})
+const aboutBody = (over: Record<string, unknown> = {}) => ({
+  foundedYear: 2012,
+  legalDocs: [{ name: ' NIB ', number: ' 123 ' }],
+  translations: { id: { title: 'Tentang Kami', bodyHtml: '<p>Isi</p>' } },
+  ...over,
+})
+
+describe('admin settings and about routes', () => {
+  const singletons = [
+    ['settings', settingsBody, schema.settings] as const,
+    ['about', aboutBody, schema.about] as const,
+  ]
+
+  it('unauthenticated → 401, and nothing is written', async () => {
+    for (const [name, body] of singletons) {
+      for (const method of ['GET', 'PUT']) {
+        const res = await call(`/api/admin/${name}`, { method, auth: false, body: body() })
+        expect(res.status, `${method} ${name}`).toBe(401)
+        expect(await res.json()).toEqual({ error: { code: 'unauthorized' } })
+      }
+    }
+    expect(await db.select().from(schema.settings)).toHaveLength(0)
+    expect(await db.select().from(schema.about)).toHaveLength(0)
+  })
+
+  it('a PUT without a matching Origin → 403, and nothing is written', async () => {
+    for (const [name, body] of singletons) {
+      for (const origin of ['https://evil.example', undefined]) {
+        const headers: Record<string, string> = { Origin: origin as string }
+        if (origin === undefined) delete (headers as any).Origin
+        const res = await app.request(
+          `/api/admin/${name}`,
+          { method: 'PUT', headers: { ...headers, Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body()) },
+          testEnv(),
+        )
+        expect(res.status, `${name} ${origin}`).toBe(403)
+      }
+    }
+    expect(await db.select().from(schema.settings)).toHaveLength(0)
+    expect(await db.select().from(schema.about)).toHaveLength(0)
+    expect(await db.select().from(schema.auditLog)).toHaveLength(0)
+  })
+
+  it('GET on a never-saved singleton → 200 with an empty default (not 404 or 500)', async () => {
+    const s = (await (await call('/api/admin/settings')).json()) as { item: Record<string, any> }
+    expect(s.item).toMatchObject({ companyName: null, whatsappDigits: null, updatedAt: null, translations: { en: null } })
+    const a = (await (await call('/api/admin/about')).json()) as { item: Record<string, any> }
+    expect(a.item).toMatchObject({ foundedYear: null, legalDocs: [], updatedAt: null })
+  })
+
+  it('PUT saves, returns the item with normalized digits, and GET returns the same', async () => {
+    const res = await call('/api/admin/settings', { method: 'PUT', body: settingsBody() })
+    expect(res.status).toBe(200)
+    const { item } = (await res.json()) as { item: Record<string, any> }
+    expect(item).toMatchObject({
+      companyName: 'PT Srikandi Batanghari Indonesia',
+      whatsapp: '0878-7261-1698',
+      whatsappDigits: '6287872611698',
+      email: 'info@srikandibatanghari.co.id',
+    })
+    expect(item.translations.en.tagline).toBe('Mining logistics')
+    expect(await (await call('/api/admin/settings')).json()).toEqual({ item })
+
+    const [row] = await db.select().from(schema.settings)
+    expect(row).toMatchObject({ id: 1, whatsapp: '0878-7261-1698' })
+    const [audit] = await db.select().from(schema.auditLog)
+    expect(audit).toMatchObject({ actorEmail: 'admin@example.com', action: 'update', entity: 'settings', entityId: '1' })
+  })
+
+  it('PUT is immediately visible to the public service, in both languages', async () => {
+    const pub = createPublicService(db)
+    expect(await pub.getSettings('id')).toBeNull()
+    expect((await call('/api/admin/settings', { method: 'PUT', body: settingsBody() })).status).toBe(200)
+    expect((await call('/api/admin/about', { method: 'PUT', body: aboutBody({ translations: { id: { title: 'Tentang Kami' }, en: { title: 'About Us' } } }) })).status).toBe(200)
+    expect(await pub.getSettings('id')).toMatchObject({ companyName: 'PT Srikandi Batanghari Indonesia', tagline: 'Logistik tambang' })
+    expect(await pub.getSettings('en')).toMatchObject({ tagline: 'Mining logistics' })
+    expect(await pub.getAbout('en')).toMatchObject({ title: 'About Us', foundedYear: 2012, legalDocs: [{ name: 'NIB', number: '123' }] })
+    expect(await pub.getAbout('id')).toMatchObject({ title: 'Tentang Kami' })
+  })
+
+  it('PUT replaces the whole record (a second PUT without a field clears it)', async () => {
+    await call('/api/admin/settings', { method: 'PUT', body: settingsBody({ phone: '021 555 1234' }) })
+    const res = await call('/api/admin/settings', { method: 'PUT', body: { companyName: 'PT B', translations: { id: {} } } })
+    expect(((await res.json()) as any).item).toMatchObject({ companyName: 'PT B', phone: null, whatsapp: null, email: null })
+    expect(await db.select().from(schema.settings)).toHaveLength(1)
+  })
+
+  it('invalid PUT → 422 {error:{code:validation,fields}} and nothing is stored', async () => {
+    const res = await call('/api/admin/settings', {
+      method: 'PUT',
+      body: settingsBody({ companyName: '', whatsapp: 'abc', email: 'nope' }),
+    })
+    expect(res.status).toBe(422)
+    const json = (await res.json()) as { error: { code: string; fields: Record<string, string> } }
+    expect(json.error.code).toBe('validation')
+    expect(Object.keys(json.error.fields).sort()).toEqual(['companyName', 'email', 'whatsapp'])
+    expect(await db.select().from(schema.settings)).toHaveLength(0)
+    expect(await db.select().from(schema.auditLog)).toHaveLength(0)
+  })
+
+  it.each(['abc', '12345', '+62', 'Hubungi kami'])('whatsapp %j → 422', async (whatsapp) => {
+    const res = await call('/api/admin/settings', { method: 'PUT', body: settingsBody({ whatsapp }) })
+    expect(res.status).toBe(422)
+    expect(((await res.json()) as any).error.fields).toHaveProperty('whatsapp')
+  })
+
+  it('an oversize bodyHtml → 422 and nothing is stored', async () => {
+    const res = await call('/api/admin/about', {
+      method: 'PUT',
+      body: aboutBody({ translations: { id: { title: 'T', bodyHtml: `<p>${'a'.repeat(100_001)}</p>` } } }),
+    })
+    expect(res.status).toBe(422)
+    expect(((await res.json()) as any).error.fields).toHaveProperty(['translations.id.bodyHtml'])
+    expect(await db.select().from(schema.about)).toHaveLength(0)
+  })
+
+  it('21 legalDocs → 422, 20 → 200', async () => {
+    const docs = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `D${i}`, number: String(i) }))
+    const bad = await call('/api/admin/about', { method: 'PUT', body: aboutBody({ legalDocs: docs(21) }) })
+    expect(bad.status).toBe(422)
+    expect(((await bad.json()) as any).error.fields).toHaveProperty('legalDocs')
+    expect(await db.select().from(schema.about)).toHaveLength(0)
+    expect((await call('/api/admin/about', { method: 'PUT', body: aboutBody({ legalDocs: docs(20) }) })).status).toBe(200)
+  })
+
+  it('a script in bodyHtml is removed from the stored row, not only from the response', async () => {
+    const res = await call('/api/admin/about', {
+      method: 'PUT',
+      body: aboutBody({
+        translations: { id: { title: 'T', bodyHtml: '<p onmouseover="x()">Halo</p><script>alert(1)</script><a href="javascript:alert(2)">x</a>' } },
+      }),
+    })
+    expect(res.status).toBe(200)
+    const [row] = await db.select().from(schema.aboutTranslation)
+    expect(row!.bodyHtml).toContain('Halo')
+    expect(row!.bodyHtml).not.toMatch(/script|onmouseover|javascript:/i)
+    expect(JSON.stringify(await res.json())).not.toMatch(/<script|onmouseover|javascript:/i)
+  })
+
+  it('shares the JSON handling of the list routes: 415, 400, 413, and non-object bodies', async () => {
+    const wrongType = await call('/api/admin/settings', { method: 'PUT', raw: '{}', headers: { 'Content-Type': 'text/plain' } })
+    expect(wrongType.status).toBe(415)
+    const noType = await app.request(
+      '/api/admin/about',
+      { method: 'PUT', headers: { Origin: TEST_ORIGIN, Cookie: cookie }, body: '{}' },
+      testEnv(),
+    )
+    expect(noType.status).toBe(415)
+    const bad = await call('/api/admin/settings', { method: 'PUT', raw: '{nope', headers: { 'Content-Type': 'application/json' } })
+    expect(bad.status).toBe(400)
+    expect(await bad.json()).toEqual({ error: { code: 'bad_json' } })
+    const big = await call('/api/admin/about', { method: 'PUT', raw: JSON.stringify({ pad: 'x'.repeat(1_048_577) }), headers: { 'Content-Type': 'application/json' } })
+    expect(big.status).toBe(413)
+    for (const raw of ['null', '[]', '"x"', '5']) {
+      const res = await call('/api/admin/settings', { method: 'PUT', raw, headers: { 'Content-Type': 'application/json' } })
+      expect(res.status, raw).toBe(422)
+      expect(((await res.json()) as any).error.fields).toHaveProperty('_')
+    }
+    expect(await db.select().from(schema.settings)).toHaveLength(0)
+    expect(await db.select().from(schema.about)).toHaveLength(0)
+  })
+
+  it('no-store applies to success and error responses', async () => {
+    for (const res of [
+      await call('/api/admin/settings'),
+      await call('/api/admin/about'),
+      await call('/api/admin/settings', { method: 'PUT', body: settingsBody() }),
+      await call('/api/admin/about', { method: 'PUT', body: {} }),
+      await call('/api/admin/settings', { auth: false }),
+    ]) {
+      expect(res.headers.get('cache-control')).toContain('no-store')
+    }
+  })
+
+  it('records the logged-in admin as the actor', async () => {
+    await login('Second.Admin@Example.com')
+    await call('/api/admin/about', { method: 'PUT', body: aboutBody() })
+    const [audit] = await db.select().from(schema.auditLog)
+    expect(audit).toMatchObject({ entity: 'about', actorEmail: expect.stringMatching(/second\.admin@example\.com/i) })
   })
 })

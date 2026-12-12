@@ -68,6 +68,8 @@ export async function resetContent(db: Db = testDb()): Promise<void> {
     db.delete(schema.industry),
     db.delete(schema.client),
     db.delete(schema.galleryItem),
+    db.delete(schema.settings),
+    db.delete(schema.about),
     db.delete(schema.media),
     db.delete(schema.auditLog),
   ])

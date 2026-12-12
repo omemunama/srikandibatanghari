@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { testDb, resetDb } from '../test/helpers'
-import { NotFoundError, ValidationError, createAdminService } from './admin-service'
+import { NotFoundError, ValidationError, createAdminService, createSingletonService } from './admin-service'
 import { createPublicService } from './public-service'
 import * as schema from './schema'
 
@@ -399,5 +399,371 @@ describe('other list kinds', () => {
     expect((await svc.list()).map((i) => i.name)).toEqual(['B', 'A'])
     const rows = await db.select().from(schema.auditLog)
     expect(new Set(rows.map((r) => r.entity))).toEqual(new Set(['service_area']))
+  })
+})
+
+describe('createSingletonService', () => {
+  const db = testDb()
+  const settings = createSingletonService(db, 'settings')
+  const about = createSingletonService(db, 'about')
+  const pub = createPublicService(db)
+
+  const validSettings = (over: Record<string, unknown> = {}) => ({
+    companyName: 'PT Srikandi Batanghari Indonesia',
+    translations: { id: { tagline: 'Logistik tambang' } },
+    ...over,
+  })
+  const validAbout = (over: Record<string, unknown> = {}) => ({
+    translations: { id: { title: 'Tentang Kami' } },
+    ...over,
+  })
+
+  beforeEach(async () => {
+    await resetDb(db)
+    await db.delete(schema.auditLog)
+  })
+
+  describe('get on a never-saved singleton', () => {
+    it('settings returns an empty default object, not null or an error', async () => {
+      const item = await settings.get()
+      expect(item).toMatchObject({
+        companyName: null,
+        phone: null,
+        whatsapp: null,
+        whatsappDigits: null,
+        email: null,
+        address: null,
+        socialLinks: {},
+        logoMediaId: null,
+        ogMediaId: null,
+        updatedAt: null,
+        translations: { id: { tagline: null, seoTitle: null, seoDescription: null }, en: null },
+      })
+      // reading creates nothing
+      expect(await db.select().from(schema.settings)).toHaveLength(0)
+    })
+
+    it('about returns an empty default object', async () => {
+      const item = await about.get()
+      expect(item).toMatchObject({
+        foundedYear: null,
+        photoMediaId: null,
+        legalDocs: [],
+        updatedAt: null,
+        translations: {
+          id: { title: null, bodyHtml: null, vision: null, mission: null, metaTitle: null, metaDescription: null },
+          en: null,
+        },
+      })
+      expect(item).not.toHaveProperty('whatsappDigits')
+      expect(await db.select().from(schema.about)).toHaveLength(0)
+    })
+  })
+
+  describe('settings', () => {
+    it('settings save requires companyName', async () => {
+      for (const companyName of [undefined, null, '', '   ', 42]) {
+        const fields = await fieldsOf(settings.save(validSettings({ companyName }), ACTOR))
+        expect(fields).toHaveProperty('companyName')
+      }
+      expect(await db.select().from(schema.settings)).toHaveLength(0)
+      expect(await db.select().from(schema.auditLog)).toHaveLength(0)
+      expect((await settings.save(validSettings({ companyName: '  PT A  ' }), ACTOR)).companyName).toBe('PT A')
+    })
+
+    it('settings stores whatsapp as entered and exposes normalized digits', async () => {
+      const saved = await settings.save(validSettings({ whatsapp: ' +62 878-7261-1698 ' }), ACTOR)
+      expect(saved.whatsapp).toBe('+62 878-7261-1698')
+      expect(saved.whatsappDigits).toBe('6287872611698')
+      const [row] = await db.select().from(schema.settings)
+      expect(row!.whatsapp).toBe('+62 878-7261-1698')
+      expect((await settings.get()).whatsappDigits).toBe('6287872611698')
+      // the public view carries the stored value
+      expect((await pub.getSettings('id'))!.whatsapp).toBe('+62 878-7261-1698')
+
+      const domestic = await settings.save(validSettings({ whatsapp: '087872611698' }), ACTOR)
+      expect(domestic).toMatchObject({ whatsapp: '087872611698', whatsappDigits: '6287872611698' })
+    })
+
+    it('an empty whatsapp is allowed and has no digits', async () => {
+      for (const whatsapp of [undefined, null, '', '   ']) {
+        const saved = await settings.save(validSettings({ whatsapp }), ACTOR)
+        expect(saved.whatsapp).toBeNull()
+        expect(saved.whatsappDigits).toBeNull()
+      }
+    })
+
+    it.each(['abc', '0878', '+62', '12345', '0878-7261-1698 ext 5', '087872611698abc', 'x'.repeat(51), 12345])(
+      'rejects whatsapp %j with a field error and stores nothing',
+      async (whatsapp) => {
+        expect(await fieldsOf(settings.save(validSettings({ whatsapp }), ACTOR))).toHaveProperty('whatsapp')
+        expect(await db.select().from(schema.settings)).toHaveLength(0)
+      },
+    )
+
+    it('validates email when present', async () => {
+      expect((await settings.save(validSettings({ email: ' info@srikandibatanghari.co.id ' }), ACTOR)).email).toBe('info@srikandibatanghari.co.id')
+      for (const email of ['not-an-email', 'a@b', 'a@b.co?subject=x', 'a@b.co\nBcc:x@y.co', 'a b@c.co']) {
+        expect(await fieldsOf(settings.save(validSettings({ email }), ACTOR))).toHaveProperty('email')
+      }
+      expect((await settings.save(validSettings({ email: '' }), ACTOR)).email).toBeNull()
+    })
+
+    it('keeps only http(s) social links on known platforms', async () => {
+      const saved = await settings.save(
+        validSettings({
+          socialLinks: { instagram: ' https://instagram.com/sbi ', facebook: '', linkedin: null, myspace: 'https://x.test' },
+        }),
+        ACTOR,
+      )
+      expect(saved.socialLinks).toEqual({ instagram: 'https://instagram.com/sbi' })
+      for (const bad of ['javascript:alert(1)', 'data:text/html,x', '//evil.test', 'instagram.com/sbi', 'ftp://x.test/a', 'https://']) {
+        expect(await fieldsOf(settings.save(validSettings({ socialLinks: { instagram: bad } }), ACTOR))).toHaveProperty('socialLinks.instagram')
+      }
+      expect((await settings.save(validSettings({ socialLinks: {} }), ACTOR)).socialLinks).toEqual({})
+      const [row] = await db.select().from(schema.settings)
+      expect(row!.socialLinks).toBeNull()
+    })
+
+    it('enforces length limits and checks that media exist', async () => {
+      expect(await fieldsOf(settings.save(validSettings({ companyName: 'x'.repeat(201) }), ACTOR))).toHaveProperty('companyName')
+      expect(await fieldsOf(settings.save(validSettings({ address: 'x'.repeat(501) }), ACTOR))).toHaveProperty('address')
+      expect(
+        await fieldsOf(settings.save(validSettings({ translations: { id: { seoDescription: 'x'.repeat(501) } } }), ACTOR)),
+      ).toHaveProperty(['translations.id.seoDescription'])
+      expect(await fieldsOf(settings.save(validSettings({ logoMediaId: 9999, ogMediaId: 9998 }), ACTOR))).toMatchObject({
+        logoMediaId: expect.any(String),
+        ogMediaId: expect.any(String),
+      })
+      const [m] = await db.insert(schema.media).values({ key: 's1', mime: 'image/webp', size: 1 }).returning()
+      const saved = await settings.save(validSettings({ logoMediaId: m!.id }), ACTOR)
+      expect(saved).toMatchObject({ logoMediaId: m!.id, ogMediaId: null })
+      expect((await pub.getSettings('id'))!.logo).toMatchObject({ id: m!.id })
+    })
+
+    it('rejects non-object input and requires the translations.id object', async () => {
+      for (const input of [null, undefined, 'x', 5, []]) expect(await fieldsOf(settings.save(input, ACTOR))).toHaveProperty('_')
+      expect(await fieldsOf(settings.save({ companyName: 'PT A' }, ACTOR))).toHaveProperty('translations')
+    })
+
+    it('en is optional, omitted keeps it, null or all-empty removes it', async () => {
+      await settings.save(validSettings({ translations: { id: { tagline: 'Id' }, en: { tagline: 'En' } } }), ACTOR)
+      expect(((await settings.get()).translations as any).en.tagline).toBe('En')
+      await settings.save(validSettings({ translations: { id: { tagline: 'Id 2' } } }), ACTOR)
+      expect(((await settings.get()).translations as any).en.tagline).toBe('En')
+      await settings.save(validSettings({ translations: { id: { tagline: 'Id 2' }, en: null } }), ACTOR)
+      expect(((await settings.get()).translations as any).en).toBeNull()
+      await settings.save(validSettings({ translations: { id: { tagline: 'Id' }, en: { tagline: 'En' } } }), ACTOR)
+      await settings.save(validSettings({ translations: { id: { tagline: 'Id' }, en: { tagline: '  ' } } }), ACTOR)
+      expect(await db.select().from(schema.settingsTranslation)).toHaveLength(1)
+    })
+
+    it('PUT is a full replace: omitted optional fields are cleared', async () => {
+      await settings.save(
+        validSettings({
+          phone: '021 555 1234',
+          whatsapp: '087872611698',
+          email: 'a@b.co',
+          address: 'Jl. A',
+          socialLinks: { instagram: 'https://instagram.com/sbi' },
+          translations: { id: { tagline: 'T', seoTitle: 'S', seoDescription: 'D' } },
+        }),
+        ACTOR,
+      )
+      const after = await settings.save({ companyName: 'PT B', translations: { id: {} } }, ACTOR)
+      expect(after).toMatchObject({
+        companyName: 'PT B',
+        phone: null,
+        whatsapp: null,
+        whatsappDigits: null,
+        email: null,
+        address: null,
+        socialLinks: {},
+        translations: { id: { tagline: null, seoTitle: null, seoDescription: null } },
+      })
+    })
+
+    it('ignores unknown keys (id, updatedAt, whatsappDigits) and always writes the single row', async () => {
+      await settings.save(validSettings({ id: 2, updatedAt: 1, whatsappDigits: '1', foo: 'bar' }), ACTOR)
+      await settings.save(validSettings({ id: 3 }), ACTOR)
+      const rows = await db.select().from(schema.settings)
+      expect(rows).toHaveLength(1)
+      expect(rows[0]!.id).toBe(1)
+      expect(rows[0]!.updatedAt).toBeGreaterThan(1)
+    })
+
+    it('writes one audit row per save, in the same batch as the change', async () => {
+      await settings.save(validSettings(), ACTOR)
+      await settings.save(validSettings({ companyName: 'PT C' }), 'second@example.com')
+      const rows = await db.select().from(schema.auditLog).orderBy(asc(schema.auditLog.id))
+      expect(rows.map((r) => [r.action, r.entity, r.entityId, r.actorEmail])).toEqual([
+        ['update', 'settings', '1', ACTOR],
+        ['update', 'settings', '1', 'second@example.com'],
+      ])
+    })
+
+    it('a failed batch leaves neither the row nor an audit entry (FK race on media is a field error)', async () => {
+      // Pre-check bypassed: the media vanished between check and write.
+      const racing = createSingletonService(
+        new Proxy(db, {
+          get(target, prop, receiver) {
+            if (prop === 'select') {
+              return () => ({ from: () => ({ where: () => ({ limit: async () => [{ id: 1 }] }) }) })
+            }
+            return Reflect.get(target, prop, receiver)
+          },
+        }) as typeof db,
+        'settings',
+      )
+      expect(await fieldsOf(racing.save(validSettings({ logoMediaId: 4242 }), ACTOR))).toHaveProperty('_')
+      expect(await db.select().from(schema.settings)).toHaveLength(0)
+      expect(await db.select().from(schema.settingsTranslation)).toHaveLength(0)
+      expect(await db.select().from(schema.auditLog)).toHaveLength(0)
+    })
+  })
+
+  describe('about', () => {
+    it('about legalDocs accepts at most 20 rows of {name, number} and trims them', async () => {
+      const twenty = Array.from({ length: 20 }, (_, i) => ({ name: `  Dokumen ${i}  `, number: `  No-${i} ` }))
+      const saved = await about.save(validAbout({ legalDocs: twenty }), ACTOR)
+      expect(saved.legalDocs).toHaveLength(20)
+      expect((saved.legalDocs as any[])[0]).toEqual({ name: 'Dokumen 0', number: 'No-0' })
+      expect((saved.legalDocs as any[])[19]).toEqual({ name: 'Dokumen 19', number: 'No-19' })
+
+      const twentyOne = [...twenty, { name: 'Satu lagi', number: '1' }]
+      expect(await fieldsOf(about.save(validAbout({ legalDocs: twentyOne }), ACTOR))).toHaveProperty('legalDocs')
+      // the rejected save changed nothing
+      expect(((await about.get()).legalDocs as any[])).toHaveLength(20)
+    })
+
+    it('legalDocs: number is optional, blank rows are dropped, a number without a name is rejected', async () => {
+      const saved = await about.save(
+        validAbout({
+          legalDocs: [
+            { name: 'NIB', number: '123' },
+            { name: ' ', number: '' },
+            {},
+            { name: 'SIUP', number: null },
+            { name: 'Akta' },
+          ],
+        }),
+        ACTOR,
+      )
+      expect(saved.legalDocs).toEqual([{ name: 'NIB', number: '123' }, { name: 'SIUP' }, { name: 'Akta' }])
+      expect(await fieldsOf(about.save(validAbout({ legalDocs: [{ name: '', number: '123' }] }), ACTOR))).toHaveProperty('legalDocs.0.name')
+      expect(await fieldsOf(about.save(validAbout({ legalDocs: [{ name: 'x'.repeat(201) }] }), ACTOR))).toHaveProperty('legalDocs.0.name')
+      expect(await fieldsOf(about.save(validAbout({ legalDocs: [{ name: 'x', number: 'y'.repeat(101) }] }), ACTOR))).toHaveProperty('legalDocs.0.number')
+      for (const legalDocs of ['NIB', {}, [1], [null], [['a']]]) {
+        const fields = await fieldsOf(about.save(validAbout({ legalDocs }), ACTOR))
+        expect(Object.keys(fields).some((k) => k === 'legalDocs' || k.startsWith('legalDocs.'))).toBe(true)
+      }
+    })
+
+    it('legalDocs omitted, null or all blank is stored as no documents', async () => {
+      await about.save(validAbout({ legalDocs: [{ name: 'NIB' }] }), ACTOR)
+      for (const legalDocs of [undefined, null, [], [{ name: '' }]]) {
+        await about.save(validAbout({ legalDocs }), ACTOR)
+        expect((await about.get()).legalDocs).toEqual([])
+      }
+      expect((await pub.getAbout('id'))!.legalDocs).toBeNull()
+    })
+
+    it('about bodyHtml is sanitized', async () => {
+      const dirty = '<p onclick="x()">Halo <strong>dunia</strong></p><script>alert(1)</script><img src=x onerror=alert(2)><a href="javascript:alert(3)">klik</a>'
+      const saved = await about.save(validAbout({ translations: { id: { bodyHtml: dirty }, en: { bodyHtml: dirty } } }), ACTOR)
+      for (const html of [(saved.translations as any).id.bodyHtml, (saved.translations as any).en.bodyHtml]) {
+        expect(html).toContain('<strong>dunia</strong>')
+        expect(html).not.toMatch(/script|onclick|onerror|javascript:|<img/i)
+      }
+      // and so is what is stored, not only what is returned
+      const stored = await db.select().from(schema.aboutTranslation)
+      expect(stored).toHaveLength(2)
+      for (const row of stored) expect(row.bodyHtml).not.toMatch(/script|onclick|onerror|javascript:|<img/i)
+    })
+
+    it('bodyHtml that sanitises to nothing is stored as null', async () => {
+      const saved = await about.save(validAbout({ translations: { id: { bodyHtml: '<script>alert(1)</script>' } } }), ACTOR)
+      expect((saved.translations as any).id.bodyHtml).toBeNull()
+    })
+
+    it('bodyHtml is capped at 100,000 characters before sanitising', async () => {
+      const big = `<p>${'a'.repeat(100_000)}</p>`
+      expect(await fieldsOf(about.save(validAbout({ translations: { id: { bodyHtml: big } } }), ACTOR))).toHaveProperty(['translations.id.bodyHtml'])
+      expect(await fieldsOf(about.save(validAbout({ translations: { id: {}, en: { bodyHtml: big } } }), ACTOR))).toHaveProperty(['translations.en.bodyHtml'])
+      expect(await db.select().from(schema.about)).toHaveLength(0)
+      const ok = `<p>${'a'.repeat(99_990)}</p>`.slice(0, 100_000)
+      expect(ok.length).toBeLessThanOrEqual(100_000)
+      await about.save(validAbout({ translations: { id: { bodyHtml: ok } } }), ACTOR)
+    })
+
+    it('validates foundedYear, text limits and photo media', async () => {
+      const year = new Date().getFullYear()
+      expect((await about.save(validAbout({ foundedYear: 2015 }), ACTOR)).foundedYear).toBe(2015)
+      expect((await about.save(validAbout({ foundedYear: year }), ACTOR)).foundedYear).toBe(year)
+      expect((await about.save(validAbout({ foundedYear: null }), ACTOR)).foundedYear).toBeNull()
+      for (const foundedYear of [year + 1, 1799, 2015.5, '2015', NaN]) {
+        expect(await fieldsOf(about.save(validAbout({ foundedYear }), ACTOR))).toHaveProperty('foundedYear')
+      }
+      expect(await fieldsOf(about.save(validAbout({ translations: { id: { vision: 'x'.repeat(2001) } } }), ACTOR))).toHaveProperty(['translations.id.vision'])
+      expect(await fieldsOf(about.save(validAbout({ photoMediaId: 31337 }), ACTOR))).toHaveProperty('photoMediaId')
+    })
+
+    it('saves an entirely empty page (no required fields) and ignores unknown keys', async () => {
+      const saved = await about.save({ translations: { id: {} }, id: 5, bogus: 1 }, ACTOR)
+      expect(saved).toMatchObject({ foundedYear: null, photoMediaId: null, legalDocs: [] })
+      expect((await db.select().from(schema.about))[0]!.id).toBe(1)
+    })
+
+    it('audits as entity about', async () => {
+      await about.save(validAbout(), ACTOR)
+      const [row] = await db.select().from(schema.auditLog)
+      expect([row!.action, row!.entity, row!.entityId]).toEqual(['update', 'about', '1'])
+    })
+  })
+
+  it('settings and about saves take effect immediately (no status)', async () => {
+    expect(await pub.getSettings('id')).toBeNull()
+    expect(await pub.getAbout('id')).toBeNull()
+
+    await settings.save(
+      validSettings({
+        whatsapp: '087872611698',
+        translations: { id: { tagline: 'Logistik tambang' }, en: { tagline: 'Mining logistics' } },
+      }),
+      ACTOR,
+    )
+    await about.save(
+      validAbout({
+        foundedYear: 2010,
+        legalDocs: [{ name: 'NIB', number: '123' }],
+        translations: { id: { title: 'Tentang Kami', bodyHtml: '<p>Isi</p>', vision: 'Visi' }, en: { title: 'About Us' } },
+      }),
+      ACTOR,
+    )
+
+    expect(await pub.getSettings('id')).toMatchObject({ companyName: 'PT Srikandi Batanghari Indonesia', whatsapp: '087872611698', tagline: 'Logistik tambang' })
+    expect(await pub.getSettings('en')).toMatchObject({ tagline: 'Mining logistics' })
+    expect((await pub.getHome('en')).settings).toMatchObject({ tagline: 'Mining logistics' })
+    const aboutEn = await pub.getAbout('en')
+    expect(aboutEn).toMatchObject({ foundedYear: 2010, legalDocs: [{ name: 'NIB', number: '123' }], title: 'About Us', vision: 'Visi', bodyHtml: '<p>Isi</p>' })
+
+    // a later edit is visible at once, with no publish step
+    await settings.save(validSettings({ companyName: 'PT Baru' }), ACTOR)
+    expect((await pub.getSettings('id'))!.companyName).toBe('PT Baru')
+    await about.save(validAbout({ translations: { id: { title: 'Judul Baru' } } }), ACTOR)
+    expect((await pub.getAbout('id'))!.title).toBe('Judul Baru')
+
+    // neither singleton has, or accepts, a status
+    expect(await settings.get()).not.toHaveProperty('status')
+    expect(await about.get()).not.toHaveProperty('status')
+    await about.save(validAbout({ status: 'draft' }), ACTOR)
+    expect((await pub.getAbout('id'))!.title).toBe('Tentang Kami')
+  })
+
+  it('settings and about are independent', async () => {
+    await settings.save(validSettings(), ACTOR)
+    expect(await db.select().from(schema.about)).toHaveLength(0)
+    await about.save(validAbout(), ACTOR)
+    expect(await db.select().from(schema.settings)).toHaveLength(1)
   })
 })

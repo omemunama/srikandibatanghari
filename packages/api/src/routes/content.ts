@@ -1,4 +1,13 @@
-import { NotFoundError, ValidationError, createAdminService, getDb, listKinds, type ListKind } from '@sbi/core'
+import {
+  NotFoundError,
+  ValidationError,
+  createAdminService,
+  createSingletonService,
+  getDb,
+  listKinds,
+  singletonKinds,
+  type ListKind,
+} from '@sbi/core'
 import { Hono, type Context } from 'hono'
 import type { Env } from '../env'
 
@@ -48,15 +57,31 @@ async function guard(c: Ctx, run: () => Promise<Response>): Promise<Response> {
 }
 
 /**
- * CRUD and reorder for the six list content types, from one registry: the
- * `:kind` segment only matches a name in `listKinds`, so any other path (an
- * unknown kind, or another `/api/admin/...` route added later) falls through
- * to the app's JSON 404. Mounted under `/api/admin`, behind requireAdmin.
+ * CRUD and reorder for the six list content types, from one registry, plus the
+ * two singletons (`/settings` and `/about`: GET and PUT only). The `:kind`
+ * segment only matches a name in `listKinds`, so it does not shadow the
+ * singletons, and any other path (an unknown kind, or another `/api/admin/...`
+ * route added later) falls through to the app's JSON 404. Mounted under
+ * `/api/admin`, behind requireAdmin.
  */
 export function contentRoutes(): Hono<AppEnv> {
   const app = new Hono<AppEnv>()
   const base = `/:kind{${listKinds.join('|')}}`
   const service = (c: Ctx) => createAdminService(getDb(c.env.DB), c.req.param('kind') as ListKind)
+
+  // Singletons have no id, no status and no create/delete: GET reads (an empty
+  // default before the first save) and PUT replaces the record.
+  for (const name of singletonKinds) {
+    const singleton = (c: Ctx) => createSingletonService(getDb(c.env.DB), name)
+    app.get(`/${name}`, (c) => guard(c, async () => json(c, { item: await singleton(c).get() }, 200)))
+    app.put(`/${name}`, (c) =>
+      guard(c, async () => {
+        const body = await readJson(c)
+        if ('error' in body) return body.error
+        return json(c, { item: await singleton(c).save(body.value, c.get('adminEmail')) }, 200)
+      }),
+    )
+  }
 
   app.get(base, (c) => guard(c, async () => json(c, { items: await service(c).list() }, 200)))
 

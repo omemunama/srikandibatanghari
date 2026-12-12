@@ -13,3 +13,7 @@ export type AreaKind = (typeof areaKinds)[number]
 
 export const galleryCategories = ['fleet', 'office'] as const
 export type GalleryCategory = (typeof galleryCategories)[number]
+
+/** Content with exactly one record and no Draft/Published status (spec 5.1). */
+export const singletonKinds = ['settings', 'about'] as const
+export type SingletonKind = (typeof singletonKinds)[number]

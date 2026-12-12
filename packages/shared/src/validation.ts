@@ -1,5 +1,6 @@
 import { z, type ZodType } from 'zod'
-import { areaKinds, fleetCategories, galleryCategories, type ListKind } from './kinds'
+import { isValidEmail, toWhatsAppDigits } from './contact'
+import { areaKinds, fleetCategories, galleryCategories, type ListKind, type SingletonKind } from './kinds'
 
 /**
  * Input schemas for the six list content types (spec section 5.1).
@@ -64,6 +65,32 @@ export const kindSpecs = {
     requiredForPublish: 'alt',
   },
 } as const satisfies Record<ListKind, KindSpec>
+
+/** Singleton content (spec 5.1): no status, so no `requiredForPublish`. */
+export const singletonSpecs = {
+  settings: {
+    scalars: ['companyName', 'phone', 'whatsapp', 'email', 'address', 'socialLinks', 'logoMediaId', 'ogMediaId'],
+    translation: {
+      tagline: { max: 200 },
+      seoTitle: { max: 200 },
+      seoDescription: { max: 500 },
+    },
+  },
+  about: {
+    scalars: ['foundedYear', 'photoMediaId', 'legalDocs'],
+    translation: {
+      title: { max: 200 },
+      bodyHtml: { max: MAX_RICH_TEXT, rich: true },
+      vision: { max: 2000 },
+      mission: { max: 2000 },
+      metaTitle: { max: 200 },
+      metaDescription: { max: 500 },
+    },
+  },
+} as const satisfies Record<SingletonKind, Omit<KindSpec, 'requiredForPublish'>>
+
+export const MAX_LEGAL_DOCS = 20
+export const socialPlatforms = ['instagram', 'facebook', 'linkedin', 'youtube', 'tiktok', 'x'] as const
 
 // ---------------------------------------------------------------- building blocks
 
@@ -192,3 +219,87 @@ export const itemSchemas = {
 } satisfies Record<ListKind, ZodType>
 
 export type ItemInputs = { [K in ListKind]: z.output<(typeof itemSchemas)[K]> }
+
+// ------------------------------------------------------------ singletons
+
+/** An http(s) address with a host. Anything else (javascript:, data:, relative) is refused. */
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname !== ''
+  } catch {
+    return false
+  }
+}
+
+const optionalUrl = (max: number) =>
+  optionalText(max).refine((v) => v === null || isHttpUrl(v), { error: 'Harus berupa alamat http:// atau https:// yang valid' })
+
+/** Known platforms only (others are dropped); empty entries are dropped; none left stores null. */
+const socialLinks = z
+  .object(
+    Object.fromEntries(socialPlatforms.map((p) => [p, optionalUrl(300)])) as Record<
+      (typeof socialPlatforms)[number],
+      ReturnType<typeof optionalUrl>
+    >,
+    { error: 'Harus berupa objek' },
+  )
+  .nullish()
+  .transform((links) => {
+    const kept = Object.entries(links ?? {}).filter(([, v]) => v !== null) as [string, string][]
+    return kept.length ? (Object.fromEntries(kept) as Partial<Record<(typeof socialPlatforms)[number], string>>) : null
+  })
+
+/** Company settings. `whatsapp` is stored as entered; it only has to be a number `toWhatsAppDigits` understands. */
+export const settingsSchema = z.object({
+  companyName: requiredText(200),
+  phone: optionalText(50),
+  whatsapp: optionalText(50).refine((v) => v === null || toWhatsAppDigits(v) !== null, {
+    error: 'Nomor WhatsApp tidak valid (contoh: 0878 7261 1698 atau +62 878-7261-1698)',
+  }),
+  email: optionalText(254).refine((v) => v === null || isValidEmail(v), { error: 'Alamat email tidak valid' }),
+  address: optionalText(500),
+  socialLinks,
+  logoMediaId: optionalMediaId,
+  ogMediaId: optionalMediaId,
+  translations: translations(singletonSpecs.settings.translation),
+})
+
+/**
+ * One legal document row. A row with neither field is a blank row left in the
+ * form and is dropped; a number without a name is an error.
+ */
+const legalDoc = z
+  .object({ name: optionalText(200), number: optionalText(100) }, { error: 'Harus berupa objek' })
+  .superRefine((row, ctx) => {
+    if (row.name === null && row.number !== null) {
+      ctx.addIssue({ code: 'custom', path: ['name'], message: 'Nama dokumen wajib diisi bila nomor diisi' })
+    }
+  })
+
+const legalDocs = z
+  .array(legalDoc, { error: 'Harus berupa daftar' })
+  // The cap counts the rows sent, blank ones included, so the request size stays bounded.
+  .max(MAX_LEGAL_DOCS, { error: `Maksimal ${MAX_LEGAL_DOCS} dokumen` })
+  .nullish()
+  .transform((rows) =>
+    (rows ?? []).flatMap((r) => (r.name === null ? [] : [r.number === null ? { name: r.name } : { name: r.name, number: r.number }])),
+  )
+
+const foundedYear = z
+  .number({ error: 'Harus berupa angka' })
+  .int({ error: 'Harus berupa bilangan bulat' })
+  .min(1800, { error: 'Tahun tidak valid' })
+  .refine((y) => y <= new Date().getFullYear(), { error: 'Tahun tidak boleh di masa depan' })
+  .nullish()
+  .transform((v) => v ?? null)
+
+/** About page. `translations.id.bodyHtml` is sanitised by the service after this passes. */
+export const aboutSchema = z.object({
+  foundedYear,
+  photoMediaId: optionalMediaId,
+  legalDocs,
+  translations: translations(singletonSpecs.about.translation),
+})
+
+export const singletonSchemas = { settings: settingsSchema, about: aboutSchema } satisfies Record<SingletonKind, ZodType>

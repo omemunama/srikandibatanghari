@@ -1,7 +1,16 @@
 import { and, asc, eq, getTableColumns, ne, sql, type SQL } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { AnySQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core'
-import { itemSchemas, kindSpecs, type ListKind, type Status } from '@sbi/shared'
+import {
+  itemSchemas,
+  kindSpecs,
+  singletonSchemas,
+  singletonSpecs,
+  toWhatsAppDigits,
+  type ListKind,
+  type SingletonKind,
+  type Status,
+} from '@sbi/shared'
 import { auditStatement, type AuditEntry } from './audit'
 import type { Db } from './db'
 import { sanitizeRichText } from './sanitize'
@@ -83,6 +92,35 @@ type Prepared = {
 type Cols = Record<string, AnySQLiteColumn>
 const colsOf = (table: SQLiteTable) => getTableColumns(table) as Cols
 
+type TranslationRules = [string, { rich?: true }][]
+
+/**
+ * Turn the validated `{ id, en? }` object into column values: texts that are
+ * rich get sanitised (only now, after the length cap), and English becomes
+ * `keep` (absent), `remove` (null or all empty) or the fields to write.
+ */
+function prepareTranslations(rules: TranslationRules, input: { id: Row; en?: Row | null }): { idFields: Fields; en: EnChange } {
+  const toFields = (src: Row | null | undefined): Fields => {
+    const out: Fields = {}
+    for (const [key, rule] of rules) {
+      let v = (src?.[key] as string | null | undefined) ?? null
+      // Lengths were capped by the schema; only now is it cheap enough to sanitise.
+      if (v !== null && rule.rich) v = sanitizeRichText(v) || null
+      out[key] = v
+    }
+    return out
+  }
+  const idFields = toFields(input.id)
+  let en: EnChange = 'keep'
+  if (input.en === null) en = 'remove'
+  else if (input.en !== undefined) {
+    const fields = toFields(input.en)
+    // An English row with nothing in it is the same as no English row.
+    en = Object.values(fields).every((v) => v === null) ? 'remove' : fields
+  }
+  return { idFields, en }
+}
+
 function errorText(err: unknown): string {
   const parts: string[] = []
   for (let e: unknown = err, i = 0; e && i < 5; i++) {
@@ -107,7 +145,7 @@ export function createAdminService(db: Db, kind: ListKind): AdminService {
   const { table, translationTable, entity } = cfg
   const c = colsOf(table)
   const tc = translationTable ? colsOf(translationTable) : undefined
-  const translationRules = Object.entries(spec.translation as Record<string, { rich?: true }>)
+  const translationRules = Object.entries(spec.translation) as TranslationRules
 
   // The drizzle builders are generic over the table; the per-kind column sets
   // differ, so values are typed loosely here and validated by the zod schema.
@@ -128,27 +166,11 @@ export function createAdminService(db: Db, kind: ListKind): AdminService {
     const scalars: Row = {}
     for (const key of spec.scalars) scalars[key] = data[key] ?? null
 
-    const toFields = (src: Row | null | undefined): Fields => {
-      const out: Fields = {}
-      for (const [key, rule] of translationRules) {
-        let v = (src?.[key] as string | null | undefined) ?? null
-        // Lengths were capped by the schema; only now is it cheap enough to sanitise.
-        if (v !== null && rule.rich) v = sanitizeRichText(v) || null
-        out[key] = v
-      }
-      return out
-    }
-
     const prepared: Prepared = { status: data.status, scalars, en: 'keep' }
     if (data.translations) {
-      prepared.idFields = toFields(data.translations.id)
-      const en = data.translations.en
-      if (en === null) prepared.en = 'remove'
-      else if (en !== undefined) {
-        const fields = toFields(en)
-        // An English row with nothing in it is the same as no English row.
-        prepared.en = Object.values(fields).every((v) => v === null) ? 'remove' : fields
-      }
+      const t = prepareTranslations(translationRules, data.translations)
+      prepared.idFields = t.idFields
+      prepared.en = t.en
     }
     return prepared
   }
@@ -345,4 +367,145 @@ export function createAdminService(db: Db, kind: ListKind): AdminService {
   return service
 }
 
-export { isListKind, listKinds, type ListKind } from '@sbi/shared'
+// ------------------------------------------------------------ singletons
+
+/**
+ * The one record of `settings` or `about`, as the admin edits it. There is no
+ * `status`: a save is live at once. `translations.en` is null when there is no
+ * English row. `updatedAt` is null until the first save.
+ */
+export type SingletonItem = {
+  updatedAt: number | null
+  translations: { id: Fields; en: Fields | null }
+} & Record<string, unknown>
+
+export type SingletonService = {
+  /** The saved record, or an empty default (nothing is created by reading). */
+  get(): Promise<SingletonItem>
+  /** Full replace: fields left out are cleared, except `translations.en` (omitted keeps it, null clears it). */
+  save(input: unknown, actor: string): Promise<SingletonItem>
+}
+
+type SingletonConfig = {
+  entity: string
+  table: SQLiteTable
+  translationTable: SQLiteTable
+  /** Scalar fields that reference `media.id`. */
+  mediaRefs: readonly string[]
+  /** What a never-saved record looks like for the scalar fields. */
+  empty: Row
+}
+
+const singletonConfigs: Record<SingletonKind, SingletonConfig> = {
+  settings: {
+    entity: 'settings',
+    table: t.settings,
+    translationTable: t.settingsTranslation,
+    mediaRefs: ['logoMediaId', 'ogMediaId'],
+    empty: { socialLinks: {} },
+  },
+  about: {
+    entity: 'about',
+    table: t.about,
+    translationTable: t.aboutTranslation,
+    mediaRefs: ['photoMediaId'],
+    empty: { legalDocs: [] },
+  },
+}
+
+/** The only row id either singleton table accepts (CHECK id = 1). */
+const SINGLETON_ID = 1
+
+export function createSingletonService(db: Db, which: SingletonKind): SingletonService {
+  const cfg = singletonConfigs[which]
+  const spec = singletonSpecs[which]
+  const { table, translationTable, entity } = cfg
+  const c = colsOf(table)
+  const tc = colsOf(translationTable)
+  const rules = Object.entries(spec.translation) as TranslationRules
+
+  const insertInto = (tbl: SQLiteTable) => db.insert(tbl) as ReturnType<typeof db.insert<SQLiteTable>>
+  const batch = (stmts: BatchItem<'sqlite'>[]) =>
+    db.batch(stmts as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
+
+  const fieldsOf = (r: Row | undefined): Fields =>
+    Object.fromEntries(rules.map(([key]) => [key, (r?.[key] as string | null | undefined) ?? null]))
+
+  function toItem(row: Row | undefined, translationRows: Row[]): SingletonItem {
+    const item: Row = { updatedAt: (row?.updatedAt as number | undefined) ?? null }
+    for (const key of spec.scalars) item[key] = row?.[key] ?? cfg.empty[key] ?? null
+    if (which === 'settings') item.whatsappDigits = toWhatsAppDigits((item.whatsapp as string | null) ?? '')
+    const en = translationRows.find((r) => r.locale === 'en')
+    item.translations = { id: fieldsOf(translationRows.find((r) => r.locale === 'id')), en: en ? fieldsOf(en) : null }
+    return item as SingletonItem
+  }
+
+  async function get(): Promise<SingletonItem> {
+    const [rows, trRows] = (await batch([
+      db.select().from(table).where(eq(c.id!, SINGLETON_ID)).limit(1),
+      db.select().from(translationTable).where(eq(tc.entityId!, SINGLETON_ID)),
+    ])) as unknown as [Row[], Row[]]
+    return toItem(rows[0], trRows)
+  }
+
+  async function checkMedia(scalars: Row): Promise<void> {
+    const fields: Record<string, string> = {}
+    for (const key of cfg.mediaRefs) {
+      const ref = scalars[key]
+      if (typeof ref !== 'number') continue
+      const [found] = await db.select({ id: t.media.id }).from(t.media).where(eq(t.media.id, ref)).limit(1)
+      if (!found) fields[key] = 'Media tidak ditemukan'
+    }
+    if (Object.keys(fields).length) throw new ValidationError(fields)
+  }
+
+  return {
+    get,
+
+    async save(input, actor) {
+      const parsed = singletonSchemas[which].safeParse(input)
+      if (!parsed.success) throw new ValidationError(issuesToFields(parsed.error.issues))
+      const data = parsed.data as Row & { translations: { id: Row; en?: Row | null } }
+
+      const scalars: Row = {}
+      for (const key of spec.scalars) scalars[key] = data[key] ?? null
+      // An empty list of legal documents is stored as no value, like an empty set of links.
+      if (which === 'about' && Array.isArray(scalars.legalDocs) && scalars.legalDocs.length === 0) scalars.legalDocs = null
+      const tr = prepareTranslations(rules, data.translations)
+      await checkMedia(scalars)
+
+      const write = (locale: 'id' | 'en', fields: Fields) =>
+        insertInto(translationTable)
+          .values({ entityId: SINGLETON_ID, locale, ...fields } as never)
+          .onConflictDoUpdate({ target: [tc.entityId!, tc.locale!], set: fields as never }) as unknown as BatchItem<'sqlite'>
+
+      const now = Date.now()
+      const stmts: BatchItem<'sqlite'>[] = [
+        // The row is created by the first save, so the translation rows below always have a parent.
+        insertInto(table)
+          .values({ id: SINGLETON_ID, ...scalars, updatedAt: now } as never)
+          .onConflictDoUpdate({ target: c.id!, set: { ...scalars, updatedAt: now } as never }) as unknown as BatchItem<'sqlite'>,
+        write('id', tr.idFields),
+      ]
+      if (tr.en === 'remove') {
+        stmts.push(db.delete(translationTable).where(and(eq(tc.entityId!, SINGLETON_ID), eq(tc.locale!, 'en'))))
+      } else if (tr.en !== 'keep') {
+        stmts.push(write('en', tr.en))
+      }
+      stmts.push(auditStatement(db, { actorEmail: actor, action: 'update', entity, entityId: SINGLETON_ID }) as unknown as BatchItem<'sqlite'>)
+
+      try {
+        await batch(stmts)
+      } catch (err) {
+        // A referenced media row was deleted after the check above.
+        if (/FOREIGN KEY constraint failed/i.test(errorText(err))) {
+          throw new ValidationError({ _: 'Referensi tidak valid (media sudah dihapus)' })
+        }
+        throw err
+      }
+      return get()
+    },
+  }
+}
+
+export { isListKind, listKinds, singletonKinds, type ListKind, type SingletonKind } from '@sbi/shared'
