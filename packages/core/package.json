@@ -7,7 +7,9 @@
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
     "./db": "./src/db.ts",
-    "./public-service": "./src/public-service.ts"
+    "./public-service": "./src/public-service.ts",
+    "./sanitize": "./src/sanitize.ts",
+    "./audit": "./src/audit.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate",
@@ -16,7 +18,8 @@
   },
   "dependencies": {
     "@sbi/shared": "workspace:*",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "htmlparser2": "^12.0.0"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.11.3",

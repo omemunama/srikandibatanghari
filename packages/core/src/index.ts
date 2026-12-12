@@ -1,3 +1,5 @@
 export * from './db'
 export * from './public-service'
+export * from './sanitize'
+export * from './audit'
 export * as schema from './schema'
