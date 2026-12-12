@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+/* Admin: tanpa font atau aset dari CDN pihak ketiga (CSP); pakai font sistem. */
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+}
+
+:root {
+  --background: #f6f7f6;
+  --foreground: #14201a;
+  --card: #ffffff;
+  --muted: #e9efeb;
+  --muted-foreground: #4c5b53;
+  --border: #d5ddd8;
+  --ring: #008352;
+  /* Hijau brand PT Srikandi Batanghari Indonesia. */
+  --primary: #008352;
+  --primary-foreground: #ffffff;
+  --destructive: #b42318;
+  --warning: #fef3c7;
+  --warning-foreground: #78350f;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
