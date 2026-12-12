@@ -1,24 +1,26 @@
 /**
- * Apply the dev seed to the local D1 database that `astro dev` and
- * `wrangler d1 migrations apply --local` share (apps/web/.wrangler/state/v3).
- * Local only: getPlatformProxy never talks to a Cloudflare account.
- * Run it through `pnpm --filter @sbi/core db:seed:local` after `db:migrate:local`.
+ * Apply the initial content (Task 21) to the LOCAL D1 database that `astro dev` and
+ * `wrangler d1 migrations apply --local` share. Local only: nothing here talks to a
+ * Cloudflare account.
+ *
+ *   pnpm --filter @sbi/core db:migrate:local
+ *   bash scripts/prepare-assets.sh          # once: stages the photos in .local-assets/
+ *   pnpm --filter @sbi/core db:seed:local
+ *
+ * Photos in `.local-assets/` are first uploaded to the local R2 bucket (see seed-media-local.ts);
+ * without them the text content is still seeded, just without photos. Safe to re-run: see
+ * `applyContentSeed` for what is left untouched.
  */
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { getPlatformProxy } from 'wrangler'
-import { getDb } from '../src/db'
-import { applySeed } from '../src/seed/dev-seed'
+import { applyContentSeed } from '../src/seed/content'
+import { seedLocalMedia } from '../src/seed/media'
+import { readStagedAssets, withLocalEnv } from './local-env'
 
-const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/web')
-
-const proxy = await getPlatformProxy<{ DB: D1Database }>({
-  configPath: path.join(webDir, 'wrangler.jsonc'),
-  persist: { path: path.join(webDir, '.wrangler/state/v3') },
-})
-try {
-  await applySeed(getDb(proxy.env.DB))
-  console.log('Dev seed applied to the local D1 database.')
-} finally {
-  await proxy.dispose()
+const files = await readStagedAssets()
+if (files.length === 0) {
+  console.warn('No staged assets in .local-assets/ (run `bash scripts/prepare-assets.sh`): seeding text without photos.')
 }
+await withLocalEnv(async ({ db, media }) => {
+  const mediaKeys = await seedLocalMedia(db, media, files)
+  await applyContentSeed(db, mediaKeys)
+  console.log('Content seed applied to the local D1 database (all items are drafts). Media ids:', mediaKeys)
+})
