@@ -1,4 +1,9 @@
-export type ListKind = 'services' | 'fleet' | 'areas' | 'industries' | 'clients' | 'gallery'
+export const listKinds = ['services', 'fleet', 'areas', 'industries', 'clients', 'gallery'] as const
+export type ListKind = (typeof listKinds)[number]
+
+export function isListKind(value: string): value is ListKind {
+  return (listKinds as readonly string[]).includes(value)
+}
 
 export const fleetCategories = ['dump_truck', 'excavator', 'barge', 'tugboat', 'other'] as const
 export type FleetCategory = (typeof fleetCategories)[number]

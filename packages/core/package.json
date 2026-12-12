@@ -9,7 +9,8 @@
     "./db": "./src/db.ts",
     "./public-service": "./src/public-service.ts",
     "./sanitize": "./src/sanitize.ts",
-    "./audit": "./src/audit.ts"
+    "./audit": "./src/audit.ts",
+    "./admin-service": "./src/admin-service.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate",

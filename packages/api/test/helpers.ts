@@ -58,3 +58,17 @@ export function cookieHeader(res: Response): string {
     .map((c) => c.split(';')[0])
     .join('; ')
 }
+
+/** Empty the list-content tables and the audit log so each test starts clean. */
+export async function resetContent(db: Db = testDb()): Promise<void> {
+  await db.batch([
+    db.delete(schema.service),
+    db.delete(schema.fleetItem),
+    db.delete(schema.serviceArea),
+    db.delete(schema.industry),
+    db.delete(schema.client),
+    db.delete(schema.galleryItem),
+    db.delete(schema.media),
+    db.delete(schema.auditLog),
+  ])
+}

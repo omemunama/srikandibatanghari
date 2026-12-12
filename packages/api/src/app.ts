@@ -5,6 +5,7 @@ import type { Env } from './env'
 import { noStore } from './middleware/no-store'
 import { requireAdmin } from './middleware/require-admin'
 import { requireSameOrigin } from './middleware/same-origin'
+import { contentRoutes } from './routes/content'
 
 export type ApiOptions = {
   /** Override the Google OAuth client (tests); defaults to Arctic's Google. */
@@ -20,6 +21,7 @@ export function createApi(o: ApiOptions = {}): Hono<{ Bindings: Env; Variables: 
 
   app.get('/api/health', (c) => c.json({ ok: true }))
   app.route('/api/auth', authRoutes({ google: o.google }))
+  app.route('/api/admin', contentRoutes())
 
   app.notFound((c) => c.json({ error: { code: 'not_found' } }, 404))
   app.onError((err, c) => {
