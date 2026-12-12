@@ -5,3 +5,4 @@ dist
 .wrangler
 .dev.vars
 .astro
+apps/web/public/admin
