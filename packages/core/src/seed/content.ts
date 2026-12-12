@@ -8,6 +8,11 @@
  *    numbers, addresses or phone numbers, vision or mission. Those stay empty.
  *    The only digits in any text are the contacts and the model name LGMG MT50;
  *    the only numbers are the two fleet quantities the owner gave (4 and 1).
+ *  - Copy states only what spec section 13 gives: the three service names, the
+ *    industry names, the fleet, the areas. It names no cargo or commodity, no
+ *    capability, capacity or service level, and never pairs an industry or a
+ *    service with an area (the spec lists them separately). A test guards a
+ *    denylist of such words.
  *  - Every list item is `draft` (for clients that means hidden). The owner
  *    reviews and publishes from the admin.
  *  - Settings and About have no draft state: once the public site renders them
@@ -42,7 +47,7 @@ type SeedFleet = {
   name: string
   quantity: number
   photo?: AssetName
-  translations: Bilingual<{ specs: string }>
+  translations: Bilingual<{ specs: string | null }>
 }
 type SeedArea = { status: 'draft'; name: string; province: string | null; kind: 'city' | 'port' }
 type SeedIndustry = {
@@ -104,17 +109,18 @@ export const seedContent: SeedContent = {
         title: 'Tentang Kami',
         bodyHtml:
           '<p>PT Srikandi Batanghari Indonesia menyediakan jasa ekspedisi dan pengangkutan, sewa truk dan armada angkutan, serta sewa tongkang dan transportasi sungai.</p>' +
-          '<p>Kami melayani kebutuhan sektor pertambangan, perkebunan, serta perdagangan dan distribusi komoditas di Kalimantan, Jambi, Palembang, dan Pekanbaru.</p>',
+          '<p>Industri yang kami layani: pertambangan, perkebunan, serta perdagangan dan distribusi komoditas.</p>',
       },
       en: {
         title: 'About Us',
         bodyHtml:
           '<p>PT Srikandi Batanghari Indonesia provides expedition and transportation, truck and transport fleet rental, and barge rental and river transportation services.</p>' +
-          '<p>We serve the mining, plantation, and commodity trading and distribution sectors in Kalimantan, Jambi, Palembang, and Pekanbaru.</p>',
+          '<p>The industries we serve: mining, plantation, and commodity trading and distribution.</p>',
       },
     },
   },
 
+  // One plain sentence per service: the owner gave the service names and nothing else about them.
   services: [
     {
       status: 'draft',
@@ -123,21 +129,15 @@ export const seedContent: SeedContent = {
       translations: {
         id: {
           title: 'Ekspedisi dan Pengangkutan',
-          summary:
-            'Jasa ekspedisi dan pengangkutan barang untuk kebutuhan pertambangan, perkebunan, serta perdagangan dan distribusi komoditas.',
-          descriptionHtml:
-            '<p>Kami menyediakan jasa ekspedisi dan pengangkutan untuk memindahkan barang dan muatan dari lokasi asal ke tujuan.</p>' +
-            '<p>Layanan ini melayani kebutuhan sektor pertambangan, perkebunan, serta perdagangan dan distribusi komoditas di Kalimantan, Jambi, Palembang, dan Pekanbaru.</p>',
-          photoAlt: 'Dump truck menurunkan muatan di tepi sungai',
+          summary: 'Jasa ekspedisi dan pengangkutan.',
+          descriptionHtml: '<p>PT Srikandi Batanghari Indonesia menyediakan jasa ekspedisi dan pengangkutan.</p>',
+          photoAlt: 'Dump truck di tepi sungai',
         },
         en: {
           title: 'Expedition and Transportation',
-          summary:
-            'Expedition and transportation services for mining, plantation, and commodity trading and distribution.',
-          descriptionHtml:
-            '<p>We provide expedition and transportation services to move goods and cargo from origin to destination.</p>' +
-            '<p>This service supports the mining, plantation, and commodity trading and distribution sectors in Kalimantan, Jambi, Palembang, and Pekanbaru.</p>',
-          photoAlt: 'Dump trucks unloading at the river bank',
+          summary: 'Expedition and transportation services.',
+          descriptionHtml: '<p>PT Srikandi Batanghari Indonesia provides expedition and transportation services.</p>',
+          photoAlt: 'Dump trucks at the river bank',
         },
       },
     },
@@ -148,18 +148,14 @@ export const seedContent: SeedContent = {
       translations: {
         id: {
           title: 'Sewa Truk dan Armada Angkutan',
-          summary: 'Jasa sewa truk dan armada angkutan untuk mengangkut material dan komoditas.',
-          descriptionHtml:
-            '<p>Kami menyewakan truk dan armada angkutan untuk kebutuhan pengangkutan material dan komoditas.</p>' +
-            '<p>Armada kami mencakup dump truck LGMG MT50.</p>',
+          summary: 'Jasa sewa truk dan armada angkutan.',
+          descriptionHtml: '<p>PT Srikandi Batanghari Indonesia menyediakan jasa sewa truk dan armada angkutan.</p>',
           photoAlt: 'Dump truck berjajar',
         },
         en: {
           title: 'Truck and Transport Fleet Rental',
-          summary: 'Truck and transport fleet rental for hauling materials and commodities.',
-          descriptionHtml:
-            '<p>We rent out trucks and transport fleet for hauling materials and commodities.</p>' +
-            '<p>Our fleet includes the LGMG MT50 dump truck.</p>',
+          summary: 'Truck and transport fleet rental services.',
+          descriptionHtml: '<p>PT Srikandi Batanghari Indonesia provides truck and transport fleet rental services.</p>',
           photoAlt: 'Dump trucks parked in a row',
         },
       },
@@ -171,19 +167,15 @@ export const seedContent: SeedContent = {
       translations: {
         id: {
           title: 'Sewa Tongkang dan Transportasi Sungai',
-          summary: 'Jasa sewa tongkang dan transportasi sungai untuk mengangkut muatan melalui jalur sungai.',
-          descriptionHtml:
-            '<p>Kami menyewakan tongkang dan menyediakan layanan transportasi sungai untuk mengangkut muatan melalui jalur sungai.</p>' +
-            '<p>Layanan ini melengkapi pengangkutan darat untuk kebutuhan pertambangan, perkebunan, serta perdagangan dan distribusi komoditas.</p>',
-          photoAlt: 'Tongkang di sungai',
+          summary: 'Jasa sewa tongkang dan transportasi sungai.',
+          descriptionHtml: '<p>PT Srikandi Batanghari Indonesia menyediakan jasa sewa tongkang dan transportasi sungai.</p>',
+          photoAlt: 'Tongkang',
         },
         en: {
           title: 'Barge Rental and River Transportation',
-          summary: 'Barge rental and river transportation for carrying cargo along rivers.',
-          descriptionHtml:
-            '<p>We rent out barges and provide river transportation to carry cargo along rivers.</p>' +
-            '<p>This service complements land transportation for mining, plantation, and commodity trading and distribution.</p>',
-          photoAlt: 'A barge on the river',
+          summary: 'Barge rental and river transportation services.',
+          descriptionHtml: '<p>PT Srikandi Batanghari Indonesia provides barge rental and river transportation services.</p>',
+          photoAlt: 'A barge',
         },
       },
     },
@@ -191,6 +183,7 @@ export const seedContent: SeedContent = {
 
   // Only the two kinds the owner wants listed. The company also owns an excavator and a tugboat
   // (they appear in photos) but they are deliberately not fleet items; the admin can add them later.
+  // No specifications: the owner gave a model and a quantity only.
   fleet: [
     {
       status: 'draft',
@@ -199,8 +192,8 @@ export const seedContent: SeedContent = {
       quantity: 4,
       photo: 'foto5',
       translations: {
-        id: { specs: 'Dump truck untuk mengangkut material dan komoditas.' },
-        en: { specs: 'Dump truck for hauling materials and commodities.' },
+        id: { specs: null },
+        en: { specs: null },
       },
     },
     {
@@ -210,8 +203,8 @@ export const seedContent: SeedContent = {
       quantity: 1,
       photo: 'foto4',
       translations: {
-        id: { specs: 'Tongkang untuk mengangkut muatan melalui sungai.' },
-        en: { specs: 'Barge for carrying cargo along rivers.' },
+        id: { specs: null },
+        en: { specs: null },
       },
     },
   ],
@@ -230,16 +223,16 @@ export const seedContent: SeedContent = {
       status: 'draft',
       icon: null,
       translations: {
-        id: { name: 'Pertambangan', description: 'Pengangkutan material dan muatan untuk kegiatan pertambangan.' },
-        en: { name: 'Mining', description: 'Transport of materials and cargo for mining operations.' },
+        id: { name: 'Pertambangan', description: 'Layanan transportasi untuk sektor pertambangan.' },
+        en: { name: 'Mining', description: 'Transportation services for the mining sector.' },
       },
     },
     {
       status: 'draft',
       icon: null,
       translations: {
-        id: { name: 'Perkebunan', description: 'Pengangkutan hasil dan kebutuhan kegiatan perkebunan.' },
-        en: { name: 'Plantation', description: 'Transport of produce and supplies for plantation operations.' },
+        id: { name: 'Perkebunan', description: 'Layanan transportasi untuk sektor perkebunan.' },
+        en: { name: 'Plantation', description: 'Transportation services for the plantation sector.' },
       },
     },
     {
@@ -248,11 +241,11 @@ export const seedContent: SeedContent = {
       translations: {
         id: {
           name: 'Perdagangan dan Distribusi Komoditas',
-          description: 'Pengangkutan komoditas untuk kegiatan perdagangan dan distribusi.',
+          description: 'Layanan transportasi untuk sektor perdagangan dan distribusi komoditas.',
         },
         en: {
           name: 'Commodity Trading and Distribution',
-          description: 'Commodity transport for trading and distribution.',
+          description: 'Transportation services for the commodity trading and distribution sector.',
         },
       },
     },
@@ -274,15 +267,16 @@ export const seedContent: SeedContent = {
     'Difan Agro Perkasa',
   ].map((name) => ({ status: 'draft' as const, name })),
 
-  // All `fleet`: there are no office photos, so nothing goes in the `office` category.
+  // All `fleet`: there are no office photos, so nothing goes in the `office` category. Captions and
+  // alt texts say only what spec section 13 says each photo shows.
   gallery: [
     {
       status: 'draft',
       category: 'fleet',
       photo: 'foto1',
       translations: {
-        id: { caption: 'Area tambang', alt: 'Ekskavator dan dump truck kuning di area tambang' },
-        en: { caption: 'Mine site', alt: 'Excavator and yellow dump truck at a mine site' },
+        id: { caption: 'Tambang', alt: 'Ekskavator dan dump truck kuning di tambang' },
+        en: { caption: 'Mine', alt: 'Excavator and yellow dump truck at a mine' },
       },
     },
     {
@@ -290,8 +284,8 @@ export const seedContent: SeedContent = {
       category: 'fleet',
       photo: 'foto2',
       translations: {
-        id: { caption: 'Pemuatan dump truck', alt: 'Ekskavator memuat dump truck' },
-        en: { caption: 'Loading a dump truck', alt: 'Excavator loading a dump truck' },
+        id: { caption: 'Ekskavator dan dump truck', alt: 'Ekskavator memuat dump truck' },
+        en: { caption: 'Excavator and dump truck', alt: 'Excavator loading a dump truck' },
       },
     },
     {
@@ -299,8 +293,8 @@ export const seedContent: SeedContent = {
       category: 'fleet',
       photo: 'foto3',
       translations: {
-        id: { caption: 'Bongkar muatan di tepi sungai', alt: 'Dump truck menurunkan muatan di tepi sungai' },
-        en: { caption: 'Unloading at the river bank', alt: 'Dump trucks unloading at the river bank' },
+        id: { caption: 'Dump truck di tepi sungai', alt: 'Dump truck di tepi sungai' },
+        en: { caption: 'Dump trucks at the river bank', alt: 'Dump trucks at the river bank' },
       },
     },
     {
@@ -317,7 +311,7 @@ export const seedContent: SeedContent = {
       category: 'fleet',
       photo: 'foto8',
       translations: {
-        id: { caption: 'Kapal tunda dan tongkang', alt: 'Kapal tunda menarik tongkang' },
+        id: { caption: 'Kapal tunda dan tongkang', alt: 'Kapal tunda dengan tongkang' },
         en: { caption: 'Tugboat and barge', alt: 'Tugboat with a barge' },
       },
     },
@@ -390,7 +384,11 @@ export function seedAboutInput(_keys: MediaKeys = {}) {
 /** Written to the audit log for every seeded row. */
 export const SEED_ACTOR = 'seed@content.local'
 
-/** What identifies an item already in the database, per kind. Seeds never touch a matching item. */
+/**
+ * What identifies an item already in the database, per kind. Only used with `force`: by default
+ * a kind that has any row at all is skipped, because slug, name and photo can all be edited in the
+ * admin, and matching on them would bring back the original of an item an admin corrected.
+ */
 const naturalKeys: { [K in ListKind]: { seed: (item: SeedContent[K][number], keys: MediaKeys) => string | number | null; saved: (row: Record<string, unknown>) => unknown } } = {
   services: { seed: (i) => i.slug, saved: (r) => r.slug },
   fleet: { seed: (i) => i.name, saved: (r) => r.name },
@@ -401,17 +399,32 @@ const naturalKeys: { [K in ListKind]: { seed: (item: SeedContent[K][number], key
   gallery: { seed: (i, keys) => mediaOf(keys, i.photo), saved: (r) => r.mediaId },
 }
 
+export type ApplyOptions = {
+  /**
+   * Match each seed item to the database by natural key (slug for services; name for fleet, areas
+   * and clients; Indonesian name for industries; photo for the gallery) and create only the ones
+   * missing, even in a kind that already has rows. Warning: an item whose key an admin has since
+   * changed (a corrected client spelling, a new slug, a swapped photo) is not recognised and its
+   * original comes back as a new draft. Meant for a deliberate top-up, never for routine runs.
+   */
+  force?: boolean
+}
+
 /**
- * Write the initial content as drafts. Idempotent and safe to re-run:
- *  - A list item is created only when none with its natural key exists (slug for services, name
- *    for fleet, areas and clients, Indonesian name for industries, photo for the gallery). An
- *    existing item is left exactly as it is, so edits made in the admin since survive.
+ * Write the initial content as drafts. Safe to re-run:
+ *  - A list kind (services, fleet, areas, industries, clients, gallery) is seeded only while it
+ *    has no rows. Once it has any, the whole kind is left exactly as it is, so edits, renames,
+ *    deletions of single items and new items made in the admin since are never undone or
+ *    duplicated. Each kind is decided on its own. (Pass `{ force: true }` to match by natural key.)
  *  - Settings and About are written only while they have never been saved.
  *  - `mediaKeys` maps asset names (`foto1`..`foto8`, `logo`) to `media.id`. A missing name, or an
  *    id with no media row, means no photo for that item; a gallery item without its photo is
- *    skipped (it is created by a later run that has the photo). Nothing here throws for that.
+ *    skipped. Nothing here throws for that. Because a kind with rows is skipped, a first run with
+ *    only some photos leaves the rest to the admin (or to `force`).
+ *  - A local dev database that still holds old fixture rows (the former dev seed) is therefore not
+ *    seeded for those kinds: reset it first (delete apps/web/.wrangler/state/v3/d1 and migrate).
  */
-export async function applyContentSeed(db: Db, mediaKeys: Record<string, number>): Promise<void> {
+export async function applyContentSeed(db: Db, mediaKeys: Record<string, number>, options: ApplyOptions = {}): Promise<void> {
   const wanted = [...new Set(Object.values(mediaKeys))]
   const present = wanted.length ? await db.select({ id: t.media.id }).from(t.media).where(inArray(t.media.id, wanted)) : []
   const known = new Set(present.map((r) => r.id))
@@ -424,8 +437,10 @@ export async function applyContentSeed(db: Db, mediaKeys: Record<string, number>
 
   for (const kind of listKinds) {
     const service = createAdminService(db, kind)
+    const existing = await service.list()
+    if (existing.length > 0 && !options.force) continue
     const rule = naturalKeys[kind] as (typeof naturalKeys)[ListKind]
-    const saved = new Set((await service.list()).map((row) => rule.saved(row)))
+    const saved = new Set(existing.map((row) => rule.saved(row)))
     for (const item of seedContent[kind] as SeedContent[ListKind]) {
       const key = (rule.seed as (i: unknown, k: MediaKeys) => string | number | null)(item, keys)
       if (key === null || saved.has(key)) continue

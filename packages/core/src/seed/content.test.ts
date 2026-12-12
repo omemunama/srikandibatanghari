@@ -5,6 +5,7 @@ import { resetDb, testDb } from '../../test/helpers'
 import { createAdminService, createSingletonService } from '../admin-service'
 import { sanitizeRichText } from '../sanitize'
 import * as t from '../schema'
+import doc from '../../../../docs/content-review.md?raw'
 import { applyContentSeed, assetNames, seedContent, seedInput, seedSettingsInput, seedAboutInput } from './content'
 
 const db = testDb()
@@ -162,6 +163,65 @@ describe('seedContent (pure data)', () => {
   })
 })
 
+/** Every string of the seed that is copy or a name (asset references and enum values are not). */
+function seedStrings(): string[] {
+  const skip = new Set(['photo', 'status', 'category', 'kind', 'slug', 'icon', 'logo'])
+  const out: string[] = []
+  const walk = (v: unknown): void => {
+    if (typeof v === 'string') out.push(v)
+    else if (Array.isArray(v)) v.forEach(walk)
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!skip.has(k)) walk(x)
+  }
+  walk(seedContent)
+  return out
+}
+
+/** The owner's own words: the tagline and the three industry names (spec section 13). */
+const OWNER_WORDS = [
+  seedContent.settings.translations.id.tagline,
+  ...seedContent.industries.flatMap((i) => [i.translations.id.name, i.translations.en.name]),
+]
+const withoutOwnerWords = (text: string) => OWNER_WORDS.reduce((acc, w) => acc.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\&]/g, '\\$&'), 'gi'), ''), text)
+
+describe('seed copy only states what spec section 13 gives', () => {
+  // Words that would invent a cargo type, a capability, a service level or a boast. The owner gave
+  // the three service names, the industry names, the fleet and the areas, and nothing else.
+  const risky = [
+    'hasil', 'produce', 'komoditas', 'commodity', 'commodities', 'material', 'materials', 'kebutuhan', 'supplies',
+    'muatan', 'cargo', 'barang', 'goods', 'freight', 'operator', 'kapasitas', 'capacity', 'tepat waktu', 'on time',
+    'aman', 'safe', 'cepat', 'fast', 'terbaik', 'best', 'leading', 'terkemuka', 'terpercaya', 'trusted', 'profesional',
+    'professional', 'berpengalaman', 'experienced', 'terbesar', 'largest', 'lengkap', 'complete', '24',
+  ]
+
+  it('uses none of the risky words (outside the tagline and the industry names)', () => {
+    for (const text of seedStrings()) {
+      const rest = withoutOwnerWords(text)
+      for (const word of risky) {
+        expect(rest, `"${word}" in: ${text}`).not.toMatch(new RegExp(`(^|[^\\p{L}])${word}([^\\p{L}]|$)`, 'iu'))
+      }
+    }
+  })
+
+  it('never names a service area outside the area items (industries and areas are not paired)', () => {
+    const areas = seedContent.areas.map((a) => a.name)
+    expect(areas).toEqual(['Kalimantan', 'Jambi', 'Palembang', 'Pekanbaru'])
+    const outside = seedStrings().filter((s) => !areas.includes(s))
+    expect(outside.length).toBeGreaterThan(50)
+    for (const text of outside) for (const area of areas) expect(text, `"${area}" in: ${text}`).not.toMatch(new RegExp(area, 'i'))
+  })
+
+  it('does not describe the barge photo as being on a river (the spec only names the barge)', () => {
+    const service = seedContent.services.find((s) => s.photo === 'foto7')!
+    expect(service.translations.id.photoAlt).not.toMatch(/sungai/i)
+    expect(service.translations.en.photoAlt).not.toMatch(/river/i)
+  })
+
+  it('every seeded string appears in docs/content-review.md, so the owner reviews what is seeded', () => {
+    const plain = (html: string) => html.replace(/<\/p><p>/g, '\n').replace(/<\/?p>/g, '').split('\n')
+    for (const text of seedStrings()) for (const part of plain(text)) expect(doc, part).toContain(part)
+  })
+})
+
 describe('seedContent passes the same validation as the admin API', () => {
   const keys = Object.fromEntries(assetNames.map((n, i) => [n, i + 1]))
 
@@ -315,14 +375,70 @@ describe('applyContentSeed', () => {
     expect((await counts()).gallery).toBe(0)
   })
 
-  it('fills the gallery later when a re-run has more photos', async () => {
+  it('a second run changes nothing, even when it has more photos (a kind with any rows is skipped)', async () => {
     const keys = await insertMedia()
     await applyContentSeed(db, { foto1: keys.foto1! })
     expect((await counts()).gallery).toBe(1)
     await applyContentSeed(db, keys)
+    expect((await counts()).gallery).toBe(1)
+  })
+
+  it('seeds the gallery on a later run when the first run had no photos at all', async () => {
+    await applyContentSeed(db, {})
+    expect((await counts()).gallery).toBe(0)
+    await applyContentSeed(db, await insertMedia())
     expect((await counts()).gallery).toBe(5)
+  })
+
+  it('does not recreate a seeded item whose key field an admin has since changed', async () => {
+    const keys = await insertMedia()
     await applyContentSeed(db, keys)
+    const before = await counts()
+
+    // Fix a client spelling (what docs/content-review.md tells the owner to do).
+    const clients = createAdminService(db, 'clients')
+    const [client] = await clients.list()
+    await clients.update(client!.id, { status: 'draft', name: 'PT Rapisarana Texpro (dikoreksi)', logoMediaId: null }, 'admin@example.com')
+    // Swap a gallery photo.
+    const gallery = createAdminService(db, 'gallery')
+    const [shot] = await gallery.list()
+    const trs = shot!.translations as { id: Record<string, string>; en: Record<string, string> }
+    await gallery.update(shot!.id, { status: 'draft', mediaId: keys.foto4, category: 'fleet', translations: { id: trs.id, en: trs.en } }, 'admin@example.com')
+    // Rename a slug.
+    const services = createAdminService(db, 'services')
+    const [svc] = await services.list()
+    const str = svc!.translations as { id: Record<string, string>; en: Record<string, string> }
+    await services.update(svc!.id, { status: 'draft', slug: 'slug-baru', photoMediaId: null, translations: { id: str.id, en: str.en } }, 'admin@example.com')
+
+    await applyContentSeed(db, keys)
+
+    expect(await counts()).toEqual(before)
+    expect((await clients.list()).map((c) => c.name)).not.toContain('PT Rapisarana Texpro')
+    expect((await services.list()).map((x) => x.slug)).not.toContain('ekspedisi-dan-pengangkutan')
+  })
+
+  it('skips each kind independently: an empty kind is still seeded', async () => {
+    const keys = await insertMedia()
+    await applyContentSeed(db, keys)
+    await db.delete(t.client)
+    await applyContentSeed(db, keys)
+    expect((await counts()).client).toBe(11)
+    expect((await counts()).service).toBe(3)
+  })
+
+  it('force matches by natural key instead (fills what is missing, and brings back a renamed original)', async () => {
+    const keys = await insertMedia()
+    await applyContentSeed(db, { foto1: keys.foto1! })
+    await applyContentSeed(db, keys, { force: true })
     expect((await counts()).gallery).toBe(5)
+    await applyContentSeed(db, keys, { force: true })
+    expect(await counts()).toMatchObject({ service: 3, fleet: 2, areas: 4, industry: 3, client: 11, gallery: 5 })
+
+    const clients = createAdminService(db, 'clients')
+    const [client] = await clients.list()
+    await clients.update(client!.id, { status: 'draft', name: 'Nama baru', logoMediaId: null }, 'admin@example.com')
+    await applyContentSeed(db, keys, { force: true })
+    expect((await counts()).client).toBe(12) // the documented cost of force
   })
 
   it('records the seed in the audit log under a fixed actor', async () => {

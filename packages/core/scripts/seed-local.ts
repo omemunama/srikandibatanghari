@@ -8,8 +8,15 @@
  *   pnpm --filter @sbi/core db:seed:local
  *
  * Photos in `.local-assets/` are first uploaded to the local R2 bucket (see seed-media-local.ts);
- * without them the text content is still seeded, just without photos. Safe to re-run: see
- * `applyContentSeed` for what is left untouched.
+ * without them the text content is still seeded, just without photos.
+ *
+ * Safe to re-run: a list kind (services, fleet, ...) is seeded only while it has NO rows, so a
+ * re-run never duplicates or undoes anything edited in the admin (a corrected client name, a new
+ * slug, a swapped photo). The flip side: a local database that still holds old fixture rows (the
+ * former dev seed's "Contoh" clients, published services) is NOT seeded for those kinds. Reset it
+ * first: delete apps/web/.wrangler/state/v3/d1, run db:migrate:local, then this script.
+ * `--force` matches by natural key instead and can bring back originals of renamed items; see
+ * `applyContentSeed`.
  */
 import { applyContentSeed } from '../src/seed/content'
 import { seedLocalMedia } from '../src/seed/media'
@@ -21,6 +28,6 @@ if (files.length === 0) {
 }
 await withLocalEnv(async ({ db, media }) => {
   const mediaKeys = await seedLocalMedia(db, media, files)
-  await applyContentSeed(db, mediaKeys)
+  await applyContentSeed(db, mediaKeys, { force: process.argv.includes('--force') })
   console.log('Content seed applied to the local D1 database (all items are drafts). Media ids:', mediaKeys)
 })

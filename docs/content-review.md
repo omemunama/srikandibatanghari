@@ -2,7 +2,7 @@
 
 Dokumen ini untuk pemilik PT Srikandi Batanghari Indonesia. Isinya semua teks draf yang disiapkan pembangun, hal yang perlu dikonfirmasi, dan data yang belum ada. Sumber datanya hanya yang pemilik berikan (spec bagian 13); teks selebihnya adalah deskripsi umum tanpa angka, klaim, atau legalitas.
 
-Sumber teks ada di `packages/core/src/seed/content.ts`. Daftar di bagian 3 dihasilkan langsung dari berkas itu.
+Sumber teks ada di `packages/core/src/seed/content.ts`. Daftar di bagian 3 disalin dari berkas itu; tes `content.test.ts` gagal bila ada teks di seed yang tidak tercantum di bagian 3, sehingga daftar ini selalu mencakup semua yang di-seed.
 
 ## 1. Yang perlu diputuskan pemilik
 
@@ -27,9 +27,21 @@ Sebelas nama klien masuk sebagai **disembunyikan** (draf). Sebelum ditampilkan, 
 - **Tagline versi Indonesia belum ada.** Tagline English dari pemilik dipakai untuk kedua bahasa.
 - **Terjemahan nama industri** ("Pertambangan", "Perkebunan", "Perdagangan dan Distribusi Komoditas") adalah usulan dari "Mining", "Plantation", dan "Perdagangan dan Distribusi Komoditas" di data pemilik.
 - **Area layanan:** data hanya memuat nama. Kolom provinsi dikosongkan dan tipe diisi "kota" sebagai nilai awal (Kalimantan sebenarnya wilayah, bukan kota). Ubah di menu Area Layanan bila perlu.
-- **Armada:** hanya dump truck LGMG MT50 (4 unit) dan tongkang (1 unit) yang ditampilkan, sesuai keputusan pemilik. Ekskavator Zoomlion dan kapal tunda milik perusahaan sengaja tidak dimasukkan sebagai item armada; keduanya muncul di foto Galeri saja. Tulisan "TIANA BS 01" di foto tongkang tidak dipakai sebagai nama karena belum dikonfirmasi.
+- **Armada:** kolom spesifikasi dikosongkan karena pemilik hanya memberi model dan jumlah. Hanya dump truck LGMG MT50 (4 unit) dan tongkang (1 unit) yang ditampilkan, sesuai keputusan pemilik. Ekskavator Zoomlion dan kapal tunda milik perusahaan sengaja tidak dimasukkan sebagai item armada; keduanya muncul di foto Galeri saja. Tulisan "TIANA BS 01" di foto tongkang tidak dipakai sebagai nama karena belum dikonfirmasi.
 - **Foto 6** (dump truck sedang dimuat) tampilannya mirip foto brosur pabrikan. Pemilik menyatakan unit itu milik perusahaan; mohon pastikan sekali lagi sebelum dipajang di Galeri.
+- **Di situs produksi belum ada foto sama sekali** sampai diunggah lewat admin (pemilih foto di Galeri, Armada, dan Layanan). Foto yang ada di folder `assets/` hanya dipakai pada database lokal pengembang.
 - **Foto asli beresolusi rendah** (terlebar 1265 px). Foto dapat diganti kapan saja lewat menu Galeri dan Armada.
+
+### 1.4 Redaksi yang sengaja dibuat netral
+
+Pemilik hanya memberi nama layanan, nama industri, armada, dan area. Karena itu teks draf tidak menyebut jenis muatan atau komoditas, kapasitas, kecepatan, tingkat layanan, operator, pengalaman, atau keunggulan, dan tidak mengaitkan industri atau layanan tertentu dengan area tertentu. Kalau pemilik ingin menambahkan hal berikut, isi sendiri lewat admin:
+
+- Deskripsi tiap layanan: sekarang hanya satu kalimat yang mengulang nama layanan. Jenis muatan yang diangkut, rute, dan syarat sewa belum ada.
+- Deskripsi tiap industri: sekarang "Layanan transportasi untuk sektor ...". Jenis pekerjaan yang dilayani belum ada.
+- Spesifikasi armada (kapasitas, tahun, dan sebagainya): kosong.
+- Tentang Kami: hanya menyebut tiga layanan dan tiga industri; sejarah, profil, visi, dan misi kosong.
+- Area layanan ditampilkan di bagian Area Layanan saja, tidak disebut di teks lain, karena belum dipastikan semua industri dilayani di semua area.
+- Keterangan foto hanya menyebut yang terlihat menurut data pemilik (misalnya "Tongkang", "Dump truck di tepi sungai").
 
 ## 2. Data yang belum ada (dibiarkan kosong, bagiannya tersembunyi di situs)
 
@@ -48,7 +60,7 @@ Bagian yang datanya kosong tidak ditampilkan di situs publik. Tidak ada teks pen
 
 Semua item di bawah, kecuali Pengaturan Perusahaan dan Tentang Kami, berstatus **draf** dan **belum terlihat** oleh pengunjung. Isian English yang kosong akan memakai teks Indonesia.
 
-**Penting: Pengaturan Perusahaan dan Tentang Kami tidak punya status draf.** Begitu halaman publik menampilkannya, isinya langsung tayang. Karena itu keduanya hanya berisi fakta dari data pemilik (nama, tagline, WhatsApp, email, dan satu deskripsi umum tiga layanan, industri, serta area). Tinjau teks "Tentang Kami" dan deskripsi SEO sebelum situs diumumkan.
+**Penting: Pengaturan Perusahaan dan Tentang Kami tidak punya status draf.** Begitu halaman publik menampilkannya, isinya langsung tayang. Karena itu keduanya hanya berisi fakta dari data pemilik (nama, tagline, WhatsApp, email, serta satu kalimat yang menyebut tiga layanan dan satu kalimat yang menyebut tiga industri). Tinjau teks "Tentang Kami" dan deskripsi SEO sebelum situs diumumkan.
 
 ### Pengaturan Perusahaan (langsung tayang, tanpa status)
 
@@ -68,13 +80,13 @@ Semua item di bawah, kecuali Pengaturan Perusahaan dan Tentang Kami, berstatus *
 
 > PT Srikandi Batanghari Indonesia menyediakan jasa ekspedisi dan pengangkutan, sewa truk dan armada angkutan, serta sewa tongkang dan transportasi sungai.
 >
-> Kami melayani kebutuhan sektor pertambangan, perkebunan, serta perdagangan dan distribusi komoditas di Kalimantan, Jambi, Palembang, dan Pekanbaru.
+> Industri yang kami layani: pertambangan, perkebunan, serta perdagangan dan distribusi komoditas.
 
 **EN** - judul: About Us
 
 > PT Srikandi Batanghari Indonesia provides expedition and transportation, truck and transport fleet rental, and barge rental and river transportation services.
 >
-> We serve the mining, plantation, and commodity trading and distribution sectors in Kalimantan, Jambi, Palembang, and Pekanbaru.
+> The industries we serve: mining, plantation, and commodity trading and distribution.
 
 ### Layanan (draf)
 
@@ -82,74 +94,62 @@ Semua item di bawah, kecuali Pengaturan Perusahaan dan Tentang Kami, berstatus *
 
 **ID** - judul: Ekspedisi dan Pengangkutan
 
-- Ringkasan: Jasa ekspedisi dan pengangkutan barang untuk kebutuhan pertambangan, perkebunan, serta perdagangan dan distribusi komoditas.
-- Teks alternatif foto: Dump truck menurunkan muatan di tepi sungai
+- Ringkasan: Jasa ekspedisi dan pengangkutan.
+- Teks alternatif foto: Dump truck di tepi sungai
 - Deskripsi:
 
-> Kami menyediakan jasa ekspedisi dan pengangkutan untuk memindahkan barang dan muatan dari lokasi asal ke tujuan.
->
-> Layanan ini melayani kebutuhan sektor pertambangan, perkebunan, serta perdagangan dan distribusi komoditas di Kalimantan, Jambi, Palembang, dan Pekanbaru.
+> PT Srikandi Batanghari Indonesia menyediakan jasa ekspedisi dan pengangkutan.
 
 **EN** - judul: Expedition and Transportation
 
-- Ringkasan: Expedition and transportation services for mining, plantation, and commodity trading and distribution.
-- Teks alternatif foto: Dump trucks unloading at the river bank
+- Ringkasan: Expedition and transportation services.
+- Teks alternatif foto: Dump trucks at the river bank
 - Deskripsi:
 
-> We provide expedition and transportation services to move goods and cargo from origin to destination.
->
-> This service supports the mining, plantation, and commodity trading and distribution sectors in Kalimantan, Jambi, Palembang, and Pekanbaru.
+> PT Srikandi Batanghari Indonesia provides expedition and transportation services.
 
 #### Sewa Truk dan Armada Angkutan (`sewa-truk-dan-armada-angkutan`, foto: foto5)
 
 **ID** - judul: Sewa Truk dan Armada Angkutan
 
-- Ringkasan: Jasa sewa truk dan armada angkutan untuk mengangkut material dan komoditas.
+- Ringkasan: Jasa sewa truk dan armada angkutan.
 - Teks alternatif foto: Dump truck berjajar
 - Deskripsi:
 
-> Kami menyewakan truk dan armada angkutan untuk kebutuhan pengangkutan material dan komoditas.
->
-> Armada kami mencakup dump truck LGMG MT50.
+> PT Srikandi Batanghari Indonesia menyediakan jasa sewa truk dan armada angkutan.
 
 **EN** - judul: Truck and Transport Fleet Rental
 
-- Ringkasan: Truck and transport fleet rental for hauling materials and commodities.
+- Ringkasan: Truck and transport fleet rental services.
 - Teks alternatif foto: Dump trucks parked in a row
 - Deskripsi:
 
-> We rent out trucks and transport fleet for hauling materials and commodities.
->
-> Our fleet includes the LGMG MT50 dump truck.
+> PT Srikandi Batanghari Indonesia provides truck and transport fleet rental services.
 
 #### Sewa Tongkang dan Transportasi Sungai (`sewa-tongkang-dan-transportasi-sungai`, foto: foto7)
 
 **ID** - judul: Sewa Tongkang dan Transportasi Sungai
 
-- Ringkasan: Jasa sewa tongkang dan transportasi sungai untuk mengangkut muatan melalui jalur sungai.
-- Teks alternatif foto: Tongkang di sungai
+- Ringkasan: Jasa sewa tongkang dan transportasi sungai.
+- Teks alternatif foto: Tongkang
 - Deskripsi:
 
-> Kami menyewakan tongkang dan menyediakan layanan transportasi sungai untuk mengangkut muatan melalui jalur sungai.
->
-> Layanan ini melengkapi pengangkutan darat untuk kebutuhan pertambangan, perkebunan, serta perdagangan dan distribusi komoditas.
+> PT Srikandi Batanghari Indonesia menyediakan jasa sewa tongkang dan transportasi sungai.
 
 **EN** - judul: Barge Rental and River Transportation
 
-- Ringkasan: Barge rental and river transportation for carrying cargo along rivers.
-- Teks alternatif foto: A barge on the river
+- Ringkasan: Barge rental and river transportation services.
+- Teks alternatif foto: A barge
 - Deskripsi:
 
-> We rent out barges and provide river transportation to carry cargo along rivers.
->
-> This service complements land transportation for mining, plantation, and commodity trading and distribution.
+> PT Srikandi Batanghari Indonesia provides barge rental and river transportation services.
 
 ### Armada (draf)
 
-| Nama | Jumlah | Foto | Spesifikasi (ID) | Spesifikasi (EN) |
-|---|---|---|---|---|
-| Dump Truck LGMG MT50 | 4 unit | foto5 | Dump truck untuk mengangkut material dan komoditas. | Dump truck for hauling materials and commodities. |
-| Tongkang | 1 unit | foto4 | Tongkang untuk mengangkut muatan melalui sungai. | Barge for carrying cargo along rivers. |
+| Nama | Jumlah | Foto | Spesifikasi |
+|---|---|---|---|
+| Dump Truck LGMG MT50 | 4 unit | foto5 | (kosong) |
+| Tongkang | 1 unit | foto4 | (kosong) |
 
 ### Area Layanan (draf)
 
@@ -162,9 +162,9 @@ Semua item di bawah, kecuali Pengaturan Perusahaan dan Tentang Kami, berstatus *
 
 | Nama (ID) | Deskripsi (ID) | Nama (EN) | Deskripsi (EN) |
 |---|---|---|---|
-| Pertambangan | Pengangkutan material dan muatan untuk kegiatan pertambangan. | Mining | Transport of materials and cargo for mining operations. |
-| Perkebunan | Pengangkutan hasil dan kebutuhan kegiatan perkebunan. | Plantation | Transport of produce and supplies for plantation operations. |
-| Perdagangan dan Distribusi Komoditas | Pengangkutan komoditas untuk kegiatan perdagangan dan distribusi. | Commodity Trading and Distribution | Commodity transport for trading and distribution. |
+| Pertambangan | Layanan transportasi untuk sektor pertambangan. | Mining | Transportation services for the mining sector. |
+| Perkebunan | Layanan transportasi untuk sektor perkebunan. | Plantation | Transportation services for the plantation sector. |
+| Perdagangan dan Distribusi Komoditas | Layanan transportasi untuk sektor perdagangan dan distribusi komoditas. | Commodity Trading and Distribution | Transportation services for the commodity trading and distribution sector. |
 
 ### Klien (draf = disembunyikan)
 
@@ -184,11 +184,11 @@ Semua item di bawah, kecuali Pengaturan Perusahaan dan Tentang Kami, berstatus *
 
 | Foto | Keterangan (ID) | Teks alternatif (ID) | Keterangan (EN) | Teks alternatif (EN) |
 |---|---|---|---|---|
-| foto1 | Area tambang | Ekskavator dan dump truck kuning di area tambang | Mine site | Excavator and yellow dump truck at a mine site |
-| foto2 | Pemuatan dump truck | Ekskavator memuat dump truck | Loading a dump truck | Excavator loading a dump truck |
-| foto3 | Bongkar muatan di tepi sungai | Dump truck menurunkan muatan di tepi sungai | Unloading at the river bank | Dump trucks unloading at the river bank |
+| foto1 | Tambang | Ekskavator dan dump truck kuning di tambang | Mine | Excavator and yellow dump truck at a mine |
+| foto2 | Ekskavator dan dump truck | Ekskavator memuat dump truck | Excavator and dump truck | Excavator loading a dump truck |
+| foto3 | Dump truck di tepi sungai | Dump truck di tepi sungai | Dump trucks at the river bank | Dump trucks at the river bank |
 | foto6 | Dump truck sedang dimuat | Dump truck sedang dimuat | A dump truck being loaded | A dump truck being loaded |
-| foto8 | Kapal tunda dan tongkang | Kapal tunda menarik tongkang | Tugboat and barge | Tugboat with a barge |
+| foto8 | Kapal tunda dan tongkang | Kapal tunda dengan tongkang | Tugboat and barge | Tugboat with a barge |
 
 ## 4. Cara menerbitkan dari admin
 
@@ -208,4 +208,5 @@ Saran urutan: tinjau Pengaturan Perusahaan dan Tentang Kami lebih dulu (karena s
 
 - Kontak yang dipakai hanya WhatsApp `087872611698` (tautan `wa.me/6287872611698`) dan email di atas. Tidak ada alamat atau telepon lain.
 - Satu-satunya angka di seluruh teks: nomor kontak, nama model "LGMG MT50", dan jumlah armada (4 dan 1). Tes `seed copy contains no digits other than the fleet quantities and contacts` menjaga hal ini.
-- Seed bersifat idempoten dan tidak menimpa: item yang sudah ada (dikenali dari slug, nama, atau foto) dilewati, dan Pengaturan serta Tentang Kami hanya diisi bila belum pernah disimpan. Perubahan yang sudah dibuat di admin tidak hilang bila seed dijalankan ulang.
+- Seed aman dijalankan ulang: satu jenis daftar (layanan, armada, area, industri, klien, galeri) hanya diisi bila jenis itu belum punya baris sama sekali. Begitu ada isinya, seluruh jenis itu dilewati, sehingga koreksi ejaan klien, slug baru, atau foto yang diganti di admin tidak pernah dikembalikan atau digandakan. Pengaturan dan Tentang Kami hanya diisi bila belum pernah disimpan. Pilihan `--force` (mencocokkan per slug, nama, atau foto) hanya untuk menambal secara sengaja dan dapat menghidupkan kembali item asli yang sudah diubah namanya.
+- Untuk database lokal pengembang: bila masih berisi data contoh lama (klien "Contoh", layanan yang sudah terbit), seed tidak akan mengisi jenis tersebut. Reset dulu (hapus `apps/web/.wrangler/state/v3/d1`, jalankan `db:migrate:local`, lalu `db:seed:local`).
