@@ -25,6 +25,51 @@ const SPEC_CLIENTS = [
   'Difan Agro Perkasa',
 ]
 
+/**
+ * The owner's own About text, given on 2026-12-12/13 (Indonesian, verbatim; do not edit the wording).
+ * The three paragraphs are stored as `<p>` rich text; `&` is `&amp;` because that is how the
+ * sanitiser writes it.
+ */
+const OWNER_ABOUT_ID = [
+  'PT Srikandi Batanghari Indonesia adalah perusahaan jasa transportasi dan logistik yang melayani kebutuhan angkutan bagi industri pertambangan, perkebunan, serta perdagangan dan distribusi komoditas.',
+  'Kami menyediakan jasa ekspedisi dan pengangkutan, sewa truk dan armada angkutan, serta sewa tongkang untuk transportasi sungai. Armada kami terdiri dari dump truck tambang LGMG MT50 dan tongkang, dengan wilayah layanan di Kalimantan, Jambi, Palembang, dan Pekanbaru.',
+  'Sesuai semboyan kami, Your Trusted Partner in Mining, Transportation &amp; Logistics, kami berkomitmen menjadi mitra yang dapat diandalkan bagi setiap klien.',
+]
+const OWNER_VISION_ID = 'Menjadi mitra transportasi dan logistik terpercaya bagi industri pertambangan, perkebunan, dan komoditas di Sumatra dan Kalimantan.'
+const OWNER_MISSION_ID = [
+  'Mengutamakan keselamatan kerja di setiap operasi.',
+  'Menyediakan armada yang terawat dan siap operasi.',
+  'Menjaga ketepatan waktu dan keterbukaan biaya.',
+]
+/** The assistant's draft English translation of the owner's text: literal, nothing added or softened. Owner to review. */
+const OWNER_ABOUT_EN = [
+  'PT Srikandi Batanghari Indonesia is a transportation and logistics services company that serves the transportation needs of the mining, plantation, and commodity trading and distribution industries.',
+  'We provide expedition and transportation services, truck and transport fleet rental, and barge rental for river transportation. Our fleet consists of LGMG MT50 mining dump trucks and barges, with service areas in Kalimantan, Jambi, Palembang, and Pekanbaru.',
+  'In line with our motto, Your Trusted Partner in Mining, Transportation &amp; Logistics, we are committed to being a reliable partner for every client.',
+]
+const OWNER_VISION_EN = 'To become a trusted transportation and logistics partner for the mining, plantation, and commodity industries in Sumatra and Kalimantan.'
+const OWNER_MISSION_EN = [
+  'Put work safety first in every operation.',
+  'Provide a well-maintained fleet that is ready to operate.',
+  'Maintain punctuality and cost transparency.',
+]
+const html = (paragraphs: string[]) => paragraphs.map((p) => `<p>${p}</p>`).join('')
+
+/**
+ * The strings the owner wrote (or the assistant translated word for word): exempt from the
+ * copy guards below (risky words, no area names, no digits-other-than...), which keep applying to
+ * every other seeded string. These are the owner's own words dated 2026-12-13, so they may name
+ * "komoditas", the areas, the model and make claims the owner stands behind.
+ */
+const OWNER_PROVIDED_TEXT = [
+  html(OWNER_ABOUT_ID),
+  html(OWNER_ABOUT_EN),
+  OWNER_VISION_ID,
+  OWNER_VISION_EN,
+  OWNER_MISSION_ID.join('\n'),
+  OWNER_MISSION_EN.join('\n'),
+]
+
 /** media ids for every asset name, as the local media seed would return. */
 async function insertMedia(names: readonly string[] = assetNames): Promise<Record<string, number>> {
   const keys: Record<string, number> = {}
@@ -95,6 +140,51 @@ describe('seedContent (pure data)', () => {
     expect(seedContent.areas.map((a) => a.name)).toEqual(['Kalimantan', 'Jambi', 'Palembang', 'Pekanbaru'])
   })
 
+  it('Kalimantan is an island (owner, 2026-12-13); the other three areas keep kind city and no province', () => {
+    expect(seedContent.areas.map((a) => [a.name, a.kind, a.province])).toEqual([
+      ['Kalimantan', 'island', null],
+      ['Jambi', 'city', null],
+      ['Palembang', 'city', null],
+      ['Pekanbaru', 'city', null],
+    ])
+  })
+
+  it('About body, vision and mission are the owner text, Indonesian verbatim', () => {
+    const id = seedContent.about.translations.id
+    expect(id.bodyHtml).toBe(html(OWNER_ABOUT_ID))
+    expect(id.vision).toBe(OWNER_VISION_ID)
+    expect(id.mission).toBe(OWNER_MISSION_ID.join('\n'))
+    expect(id.mission.split('\n')).toHaveLength(3)
+  })
+
+  it('the English About text is the faithful translation and keeps the motto verbatim', () => {
+    const en = seedContent.about.translations.en
+    expect(en.bodyHtml).toBe(html(OWNER_ABOUT_EN))
+    expect(en.vision).toBe(OWNER_VISION_EN)
+    expect(en.mission).toBe(OWNER_MISSION_EN.join('\n'))
+    expect(en.bodyHtml).toContain('Your Trusted Partner in Mining, Transportation &amp; Logistics')
+    expect(seedContent.about.translations.id.bodyHtml).toContain('Your Trusted Partner in Mining, Transportation &amp; Logistics')
+  })
+
+  it('the exempt owner text is exactly strings of the seed (nothing else is exempt by accident)', () => {
+    const all = allSeedStrings()
+    for (const text of OWNER_PROVIDED_TEXT) expect(all, text).toContain(text)
+    expect(OWNER_PROVIDED_TEXT).toHaveLength(6)
+  })
+
+  it('the company name is Title Case everywhere it is seeded', () => {
+    expect(seedContent.settings.companyName).toBe('PT Srikandi Batanghari Indonesia')
+    for (const text of allSeedStrings()) expect(text).not.toContain('SRIKANDI BATANGHARI')
+  })
+
+  it('the three industries stay as the spec lists them', () => {
+    expect(seedContent.industries.map((i) => [i.translations.id.name, i.translations.en.name])).toEqual([
+      ['Pertambangan', 'Mining'],
+      ['Perkebunan', 'Plantation'],
+      ['Perdagangan dan Distribusi Komoditas', 'Commodity Trading and Distribution'],
+    ])
+  })
+
   it('seed settings whatsapp normalizes to 6287872611698', () => {
     expect(seedContent.settings.whatsapp).toBe('087872611698')
     expect(toWhatsAppDigits(seedContent.settings.whatsapp)).toBe('6287872611698')
@@ -148,13 +238,15 @@ describe('seedContent (pure data)', () => {
     expect(seedContent.gallery.every((g) => g.category === 'fleet')).toBe(true) // there are no office photos
   })
 
-  it('claims nothing the owner did not give: no vision, mission, founding year, legal docs, address or phone', () => {
+  it('claims nothing the owner did not give: no founding year, legal docs, address or phone (vision and mission are the owner text)', () => {
     const about = seedAboutInput({})
     expect(about.foundedYear).toBeNull()
     expect(about.legalDocs).toEqual([])
+    expect(about.translations.id.vision).toBe(OWNER_VISION_ID)
+    expect(about.translations.id.mission).toBe(OWNER_MISSION_ID.join('\n'))
     for (const loc of [about.translations.id, about.translations.en]) {
-      expect(loc.vision).toBeNull()
-      expect(loc.mission).toBeNull()
+      expect(loc.metaTitle).toBeNull()
+      expect(loc.metaDescription).toBeNull()
     }
     const settings = seedSettingsInput({})
     expect(settings.phone).toBeNull()
@@ -169,7 +261,7 @@ describe('seedContent (pure data)', () => {
 })
 
 /** Every string of the seed that is copy or a name (asset references and enum values are not). */
-function seedStrings(): string[] {
+function allSeedStrings(): string[] {
   const skip = new Set(['photo', 'status', 'category', 'kind', 'slug', 'icon', 'logo'])
   const out: string[] = []
   const walk = (v: unknown): void => {
@@ -180,6 +272,9 @@ function seedStrings(): string[] {
   walk(seedContent)
   return out
 }
+
+/** The strings the copy guards apply to: everything except the owner-provided text (OWNER_PROVIDED_TEXT). */
+const seedStrings = (): string[] => allSeedStrings().filter((s) => !OWNER_PROVIDED_TEXT.includes(s))
 
 /** The owner's own words: the approved taglines and the three industry names (spec section 13). */
 const OWNER_WORDS = [
@@ -223,8 +318,8 @@ describe('seed copy only states what spec section 13 gives', () => {
   })
 
   it('every seeded string appears in docs/content-review.md, so the owner reviews what is seeded', () => {
-    const plain = (html: string) => html.replace(/<\/p><p>/g, '\n').replace(/<\/?p>/g, '').split('\n')
-    for (const text of seedStrings()) for (const part of plain(text)) expect(doc, part).toContain(part)
+    const plain = (markup: string) => markup.replace(/<\/p><p>/g, '\n').replace(/<\/?p>/g, '').replaceAll('&amp;', '&').split('\n')
+    for (const text of allSeedStrings()) for (const part of plain(text)) expect(doc, part).toContain(part)
   })
 })
 
@@ -253,11 +348,11 @@ describe('seedContent passes the same validation as the admin API', () => {
   })
 
   it('rich text passes sanitizeRichText unchanged', () => {
-    const html: string[] = []
-    for (const s of seedContent.services) html.push(s.translations.id.descriptionHtml, s.translations.en.descriptionHtml)
-    html.push(seedContent.about.translations.id.bodyHtml, seedContent.about.translations.en.bodyHtml)
-    expect(html.length).toBe(8)
-    for (const h of html) expect(sanitizeRichText(h), h).toBe(h)
+    const rich: string[] = []
+    for (const s of seedContent.services) rich.push(s.translations.id.descriptionHtml, s.translations.en.descriptionHtml)
+    rich.push(seedContent.about.translations.id.bodyHtml, seedContent.about.translations.en.bodyHtml)
+    expect(rich.length).toBe(8)
+    for (const h of rich) expect(sanitizeRichText(h), h).toBe(h)
   })
 
   it('every English text is filled where the Indonesian one is (nothing half translated)', () => {

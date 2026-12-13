@@ -1,6 +1,6 @@
 # Tinjauan Konten Awal
 
-Dokumen ini untuk pemilik PT Srikandi Batanghari Indonesia. Isinya semua teks draf yang disiapkan pembangun, hal yang perlu dikonfirmasi, dan data yang belum ada. Sumber datanya hanya yang pemilik berikan (spec bagian 13); teks selebihnya adalah deskripsi umum tanpa angka, klaim, atau legalitas.
+Dokumen ini untuk pemilik PT Srikandi Batanghari Indonesia. Isinya semua teks draf yang disiapkan pembangun, hal yang perlu dikonfirmasi, dan data yang belum ada. Sumber datanya hanya yang pemilik berikan (spec bagian 13, serta teks Tentang Kami, visi, dan misi dari pemilik, 12-13 Des 2026); teks selebihnya adalah deskripsi umum tanpa angka, klaim, atau legalitas.
 
 Sumber teks ada di `packages/core/src/seed/content.ts`. Daftar di bagian 3 disalin dari berkas itu; tes `content.test.ts` gagal bila ada teks di seed yang tidak tercantum di bagian 3, sehingga daftar ini selalu mencakup semua yang di-seed.
 
@@ -13,7 +13,6 @@ Sumber teks ada di `packages/core/src/seed/content.ts`. Daftar di bagian 3 disal
 | `PT MAF Muhammad Alif Al Paqih` | Apakah ejaan dan huruf besarnya sudah benar? |
 | `Difan Agro Perkasa` | Apakah memang tanpa "PT" di depannya? |
 | `Mining` (industri) | Data asli tertulis "Minning". Draf memakai "Pertambangan" (ID) dan "Mining" (EN). Setujukah? |
-| `PT Srikandi Batanghari Indonesia` | Data asli menulis nama dengan huruf kapital semua. Draf memakai huruf kapital di awal kata saja. Pilih salah satu. |
 | `srikandibatanghariindonesia@gmail.com` | Apakah akan memakai email di domain sendiri (misalnya di `srikandibatanghari.co.id`)? |
 
 Ejaan di draf mengikuti data pemilik apa adanya. Bila ada yang salah, perbaiki di admin (menu Klien, Industri yang Dilayani, atau Pengaturan Perusahaan).
@@ -26,7 +25,9 @@ Sebelas nama klien masuk sebagai **disembunyikan** (draf). Sebelum ditampilkan, 
 
 - **Tagline** memakai versi yang disetujui pemilik pada 13 Des 2026 (`docs/design/direction.md` bagian 13, butir 3): huruf besar-kecil untuk English dan versi Indonesia baru.
 - **Terjemahan nama industri** ("Pertambangan", "Perkebunan", "Perdagangan dan Distribusi Komoditas") adalah usulan dari "Mining", "Plantation", dan "Perdagangan dan Distribusi Komoditas" di data pemilik.
-- **Area layanan:** data hanya memuat nama. Kolom provinsi dikosongkan dan tipe diisi "kota" sebagai nilai awal (Kalimantan sebenarnya wilayah, bukan kota). Ubah di menu Area Layanan bila perlu.
+- **Nama perusahaan** ditulis "PT Srikandi Batanghari Indonesia" (huruf kapital di awal kata), sesuai keputusan pemilik 13 Des 2026.
+- **Area layanan:** data hanya memuat nama. Kolom provinsi dikosongkan. Menurut pemilik (13 Des 2026) Kalimantan adalah pulau, jadi tipenya "Pulau" (tampil "Pulau" di situs ID dan "Island" di situs EN); Jambi, Palembang, dan Pekanbaru tetap bertipe "Kota" sebagai nilai awal. Ubah di menu Area Layanan bila perlu.
+- **Tentang Kami, visi, dan misi** adalah teks dari pemilik sendiri (12-13 Des 2026), dipakai persis seperti yang diberikan. **Terjemahan English-nya adalah terjemahan draf dari asisten — perlu ditinjau pemilik** (diterjemahkan apa adanya tanpa menambah atau melunakkan klaim; semboyan "Your Trusted Partner in Mining, Transportation & Logistics" tidak diubah). Misi disimpan satu poin per baris dan tampil sebagai daftar di situs.
 - **Armada:** kolom spesifikasi dikosongkan karena pemilik hanya memberi model dan jumlah. Hanya dump truck LGMG MT50 (4 unit) dan tongkang (1 unit) yang ditampilkan, sesuai keputusan pemilik. Ekskavator Zoomlion dan kapal tunda milik perusahaan sengaja tidak dimasukkan sebagai item armada; keduanya muncul di foto Galeri saja. Tulisan "TIANA BS 01" di foto tongkang tidak dipakai sebagai nama karena belum dikonfirmasi.
 - **Foto 6** (dump truck sedang dimuat) tampilannya mirip foto brosur pabrikan. Pemilik menyatakan unit itu milik perusahaan; mohon pastikan sekali lagi sebelum dipajang di Galeri.
 - **Di situs produksi belum ada foto sama sekali** sampai diunggah lewat admin (pemilih foto di Galeri, Armada, dan Layanan). Foto yang ada di folder `assets/` hanya dipakai pada database lokal pengembang.
@@ -39,8 +40,8 @@ Pemilik hanya memberi nama layanan, nama industri, armada, dan area. Karena itu 
 - Deskripsi tiap layanan: sekarang hanya satu kalimat yang mengulang nama layanan. Jenis muatan yang diangkut, rute, dan syarat sewa belum ada.
 - Deskripsi tiap industri: sekarang "Layanan transportasi untuk sektor ...". Jenis pekerjaan yang dilayani belum ada.
 - Spesifikasi armada (kapasitas, tahun, dan sebagainya): kosong.
-- Tentang Kami: hanya menyebut tiga layanan dan tiga industri; sejarah, profil, visi, dan misi kosong.
-- Area layanan ditampilkan di bagian Area Layanan saja, tidak disebut di teks lain, karena belum dipastikan semua industri dilayani di semua area.
+- Tentang Kami, visi, dan misi: teks dari pemilik (lihat bagian 3). Sejarah perusahaan dan tahun berdiri belum ada.
+- Di luar teks Tentang Kami dari pemilik, area layanan hanya ditampilkan di bagian Area Layanan dan tidak disebut di teks draf lain, karena belum dipastikan semua industri dilayani di semua area.
 - Keterangan foto hanya menyebut yang terlihat menurut data pemilik (misalnya "Tongkang", "Dump truck di tepi sungai").
 
 ## 2. Data yang belum ada (dibiarkan kosong, bagiannya tersembunyi di situs)
@@ -48,7 +49,6 @@ Pemilik hanya memberi nama layanan, nama industri, armada, dan area. Karena itu 
 - Alamat kantor
 - Nomor telepon (satu-satunya nomor yang ada adalah WhatsApp 087872611698)
 - Tahun berdiri
-- Visi dan misi
 - Dokumen legalitas (NIB dan sejenisnya)
 - Foto kantor (kategori "kantor" di Galeri sengaja tidak dipakai)
 - Tautan media sosial
@@ -60,7 +60,7 @@ Bagian yang datanya kosong tidak ditampilkan di situs publik. Tidak ada teks pen
 
 Semua item di bawah, kecuali Pengaturan Perusahaan dan Tentang Kami, berstatus **draf** dan **belum terlihat** oleh pengunjung. Isian English yang kosong akan memakai teks Indonesia.
 
-**Penting: Pengaturan Perusahaan dan Tentang Kami tidak punya status draf.** Begitu halaman publik menampilkannya, isinya langsung tayang. Karena itu keduanya hanya berisi fakta dari data pemilik (nama, tagline, WhatsApp, email, serta satu kalimat yang menyebut tiga layanan dan satu kalimat yang menyebut tiga industri). Tinjau teks "Tentang Kami" dan deskripsi SEO sebelum situs diumumkan.
+**Penting: Pengaturan Perusahaan dan Tentang Kami tidak punya status draf.** Begitu halaman publik menampilkannya, isinya langsung tayang. Karena itu keduanya hanya berisi fakta dari data pemilik (nama, tagline, WhatsApp, email) dan teks Tentang Kami, visi, serta misi yang ditulis pemilik sendiri (12-13 Des 2026; versi English-nya terjemahan draf dari asisten, perlu ditinjau pemilik). Tinjau deskripsi SEO dan terjemahan English sebelum situs diumumkan.
 
 ### Pengaturan Perusahaan (langsung tayang, tanpa status)
 
@@ -74,19 +74,39 @@ Semua item di bawah, kecuali Pengaturan Perusahaan dan Tentang Kami, berstatus *
 - Judul SEO (EN): PT Srikandi Batanghari Indonesia - Expedition, Truck Rental, and Barge Rental
 - Deskripsi SEO (EN): Expedition and transportation, truck and transport fleet rental, and barge rental and river transportation services.
 
-### Tentang Kami (langsung tayang, tanpa status)
+### Tentang Kami, visi, dan misi (langsung tayang, tanpa status)
+
+Teks ID di bawah adalah teks dari pemilik sendiri (12-13 Des 2026), dipakai persis. Teks EN adalah **terjemahan draf dari asisten — perlu ditinjau pemilik**.
 
 **ID** - judul: Tentang Kami
 
-> PT Srikandi Batanghari Indonesia menyediakan jasa ekspedisi dan pengangkutan, sewa truk dan armada angkutan, serta sewa tongkang dan transportasi sungai.
+> PT Srikandi Batanghari Indonesia adalah perusahaan jasa transportasi dan logistik yang melayani kebutuhan angkutan bagi industri pertambangan, perkebunan, serta perdagangan dan distribusi komoditas.
 >
-> Industri yang kami layani: pertambangan, perkebunan, serta perdagangan dan distribusi komoditas.
-
-**EN** - judul: About Us
-
-> PT Srikandi Batanghari Indonesia provides expedition and transportation, truck and transport fleet rental, and barge rental and river transportation services.
+> Kami menyediakan jasa ekspedisi dan pengangkutan, sewa truk dan armada angkutan, serta sewa tongkang untuk transportasi sungai. Armada kami terdiri dari dump truck tambang LGMG MT50 dan tongkang, dengan wilayah layanan di Kalimantan, Jambi, Palembang, dan Pekanbaru.
 >
-> The industries we serve: mining, plantation, and commodity trading and distribution.
+> Sesuai semboyan kami, Your Trusted Partner in Mining, Transportation & Logistics, kami berkomitmen menjadi mitra yang dapat diandalkan bagi setiap klien.
+
+- Visi: Menjadi mitra transportasi dan logistik terpercaya bagi industri pertambangan, perkebunan, dan komoditas di Sumatra dan Kalimantan.
+- Misi (satu poin per baris, tampil sebagai daftar):
+  - Mengutamakan keselamatan kerja di setiap operasi.
+  - Menyediakan armada yang terawat dan siap operasi.
+  - Menjaga ketepatan waktu dan keterbukaan biaya.
+
+**EN** (terjemahan draf dari asisten — perlu ditinjau pemilik) - judul: About Us
+
+> PT Srikandi Batanghari Indonesia is a transportation and logistics services company that serves the transportation needs of the mining, plantation, and commodity trading and distribution industries.
+>
+> We provide expedition and transportation services, truck and transport fleet rental, and barge rental for river transportation. Our fleet consists of LGMG MT50 mining dump trucks and barges, with service areas in Kalimantan, Jambi, Palembang, and Pekanbaru.
+>
+> In line with our motto, Your Trusted Partner in Mining, Transportation & Logistics, we are committed to being a reliable partner for every client.
+
+- Vision: To become a trusted transportation and logistics partner for the mining, plantation, and commodity industries in Sumatra and Kalimantan.
+- Mission:
+  - Put work safety first in every operation.
+  - Provide a well-maintained fleet that is ready to operate.
+  - Maintain punctuality and cost transparency.
+
+Catatan terjemahan: kalimat "Armada kami terdiri dari dump truck tambang LGMG MT50 dan tongkang" diterjemahkan apa adanya ("Our fleet consists of ..."); pemilik juga memiliki ekskavator dan kapal tunda yang tidak disebut di kalimat itu. "Keterbukaan biaya" diterjemahkan "cost transparency", dan "terpercaya" pada visi menjadi "trusted".
 
 ### Layanan (draf)
 
@@ -153,10 +173,10 @@ Semua item di bawah, kecuali Pengaturan Perusahaan dan Tentang Kami, berstatus *
 
 ### Area Layanan (draf)
 
-- Kalimantan
-- Jambi
-- Palembang
-- Pekanbaru
+- Kalimantan (tipe: Pulau)
+- Jambi (tipe: Kota)
+- Palembang (tipe: Kota)
+- Pekanbaru (tipe: Kota)
 
 ### Industri yang Dilayani (draf)
 
@@ -209,4 +229,5 @@ Saran urutan: tinjau Pengaturan Perusahaan dan Tentang Kami lebih dulu (karena s
 - Kontak yang dipakai hanya WhatsApp `087872611698` (tautan `wa.me/6287872611698`) dan email di atas. Tidak ada alamat atau telepon lain.
 - Satu-satunya angka di seluruh teks: nomor kontak, nama model "LGMG MT50", dan jumlah armada (4 dan 1). Tes `seed copy contains no digits other than the fleet quantities and contacts` menjaga hal ini.
 - Seed aman dijalankan ulang: satu jenis daftar (layanan, armada, area, industri, klien, galeri) hanya diisi bila jenis itu belum punya baris sama sekali. Begitu ada isinya, seluruh jenis itu dilewati, sehingga koreksi ejaan klien, slug baru, atau foto yang diganti di admin tidak pernah dikembalikan atau digandakan. Pengaturan dan Tentang Kami hanya diisi bila belum pernah disimpan. Pilihan `--force` (mencocokkan per slug, nama, atau foto) hanya untuk menambal secara sengaja dan dapat menghidupkan kembali item asli yang sudah diubah namanya.
+- Teks Tentang Kami, visi, dan misi hanya masuk ke database yang belum pernah menyimpan halaman Tentang Kami (seed tidak menimpa). Database produksi belum pernah di-seed, jadi teks ini masuk saat seed pertama di Task 22; database lokal lama perlu di-reset (lihat di bawah).
 - Untuk database lokal pengembang: bila masih berisi data contoh lama (klien "Contoh", layanan yang sudah terbit), seed tidak akan mengisi jenis tersebut. Reset dulu (hapus `apps/web/.wrangler/state/v3/d1`, jalankan `db:migrate:local`, lalu `db:seed:local`).

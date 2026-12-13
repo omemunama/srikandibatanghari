@@ -5,10 +5,14 @@
  *
  * Rules this file keeps (see docs/content-review.md):
  *  - Nothing invented: no founding year, statistics, certifications, legal
- *    numbers, addresses or phone numbers, vision or mission. Those stay empty.
- *    The only digits in any text are the contacts and the model name LGMG MT50;
+ *    numbers, addresses or phone numbers. Those stay empty.
+ *  - The one exception is the About body, vision and mission: the owner's own text
+ *    (given 2026-12-12/13, Indonesian). The English is the assistant's literal draft
+ *    translation, flagged for the owner in docs/content-review.md. The copy guards in
+ *    content.test.ts exempt exactly those strings (OWNER_PROVIDED_TEXT).
+ *  - The only digits in any text are the contacts and the model name LGMG MT50;
  *    the only numbers are the two fleet quantities the owner gave (4 and 1).
- *  - Copy states only what spec section 13 gives: the three service names, the
+ *  - Outside the owner's About text, copy states only what spec section 13 gives: the three service names, the
  *    industry names, the fleet, the areas. It names no cargo or commodity, no
  *    capability, capacity or service level, and never pairs an industry or a
  *    service with an area (the spec lists them separately). A test guards a
@@ -16,7 +20,7 @@
  *  - Every list item is `draft` (for clients that means hidden). The owner
  *    reviews and publishes from the admin.
  *  - Settings and About have no draft state: once the public site renders them
- *    they are live, so they only hold what the spec states.
+ *    they are live, so they only hold what the spec and the owner state.
  *
  * `applyContentSeed` writes through the same admin services (and so the same
  * zod validation, sanitising and audit log) the CMS uses.
@@ -56,7 +60,7 @@ type SeedFleet = {
   photo?: AssetName
   translations: Bilingual<{ specs: string | null }>
 }
-type SeedArea = { status: 'draft'; name: string; province: string | null; kind: 'city' | 'port' }
+type SeedArea = { status: 'draft'; name: string; province: string | null; kind: 'city' | 'port' | 'island' }
 type SeedIndustry = {
   status: 'draft'
   icon: string | null
@@ -78,7 +82,7 @@ export type SeedContent = {
     logo: AssetName
     translations: Bilingual<{ tagline: string; seoTitle: string; seoDescription: string }>
   }
-  about: { translations: Bilingual<{ title: string; bodyHtml: string }> }
+  about: { translations: Bilingual<{ title: string; bodyHtml: string; vision: string; mission: string }> }
   services: SeedService[]
   fleet: SeedFleet[]
   areas: SeedArea[]
@@ -114,14 +118,30 @@ export const seedContent: SeedContent = {
       id: {
         title: 'Tentang Kami',
         bodyHtml:
-          '<p>PT Srikandi Batanghari Indonesia menyediakan jasa ekspedisi dan pengangkutan, sewa truk dan armada angkutan, serta sewa tongkang dan transportasi sungai.</p>' +
-          '<p>Industri yang kami layani: pertambangan, perkebunan, serta perdagangan dan distribusi komoditas.</p>',
+          '<p>PT Srikandi Batanghari Indonesia adalah perusahaan jasa transportasi dan logistik yang melayani kebutuhan angkutan bagi industri pertambangan, perkebunan, serta perdagangan dan distribusi komoditas.</p>' +
+          '<p>Kami menyediakan jasa ekspedisi dan pengangkutan, sewa truk dan armada angkutan, serta sewa tongkang untuk transportasi sungai. Armada kami terdiri dari dump truck tambang LGMG MT50 dan tongkang, dengan wilayah layanan di Kalimantan, Jambi, Palembang, dan Pekanbaru.</p>' +
+          '<p>Sesuai semboyan kami, Your Trusted Partner in Mining, Transportation &amp; Logistics, kami berkomitmen menjadi mitra yang dapat diandalkan bagi setiap klien.</p>',
+        vision: 'Menjadi mitra transportasi dan logistik terpercaya bagi industri pertambangan, perkebunan, dan komoditas di Sumatra dan Kalimantan.',
+        // Plain text, one point per line: the public page shows several lines as a list.
+        mission: [
+          'Mengutamakan keselamatan kerja di setiap operasi.',
+          'Menyediakan armada yang terawat dan siap operasi.',
+          'Menjaga ketepatan waktu dan keterbukaan biaya.',
+        ].join('\n'),
       },
       en: {
         title: 'About Us',
+        // Draft translation by the assistant of the owner's text above: literal, to be reviewed by the owner.
         bodyHtml:
-          '<p>PT Srikandi Batanghari Indonesia provides expedition and transportation, truck and transport fleet rental, and barge rental and river transportation services.</p>' +
-          '<p>The industries we serve: mining, plantation, and commodity trading and distribution.</p>',
+          '<p>PT Srikandi Batanghari Indonesia is a transportation and logistics services company that serves the transportation needs of the mining, plantation, and commodity trading and distribution industries.</p>' +
+          '<p>We provide expedition and transportation services, truck and transport fleet rental, and barge rental for river transportation. Our fleet consists of LGMG MT50 mining dump trucks and barges, with service areas in Kalimantan, Jambi, Palembang, and Pekanbaru.</p>' +
+          '<p>In line with our motto, Your Trusted Partner in Mining, Transportation &amp; Logistics, we are committed to being a reliable partner for every client.</p>',
+        vision: 'To become a trusted transportation and logistics partner for the mining, plantation, and commodity industries in Sumatra and Kalimantan.',
+        mission: [
+          'Put work safety first in every operation.',
+          'Provide a well-maintained fleet that is ready to operate.',
+          'Maintain punctuality and cost transparency.',
+        ].join('\n'),
       },
     },
   },
@@ -215,14 +235,14 @@ export const seedContent: SeedContent = {
     },
   ],
 
-  // The spec gives names only. Province stays empty and kind is the default `city`; the owner or
-  // admin sets them (Kalimantan is a region, so `city` is only a placeholder there).
-  areas: ['Kalimantan', 'Jambi', 'Palembang', 'Pekanbaru'].map((name) => ({
-    status: 'draft' as const,
-    name,
-    province: null,
-    kind: 'city' as const,
-  })),
+  // Names from the spec. Province stays empty. Kalimantan is an island (owner, 2026-12-13); the
+  // other three keep the default `city` until the owner or admin says otherwise.
+  areas: [
+    { name: 'Kalimantan', kind: 'island' as const },
+    { name: 'Jambi', kind: 'city' as const },
+    { name: 'Palembang', kind: 'city' as const },
+    { name: 'Pekanbaru', kind: 'city' as const },
+  ].map((area) => ({ status: 'draft' as const, province: null, ...area })),
 
   industries: [
     {
@@ -370,10 +390,10 @@ export function seedSettingsInput(keys: MediaKeys) {
   }
 }
 
-/** About input as `aboutSchema` expects it. No vision, mission, founding year or legal documents. */
+/** About input as `aboutSchema` expects it. No founding year, legal documents or About meta. */
 export function seedAboutInput(_keys: MediaKeys = {}) {
   const a = seedContent.about
-  const empty = { vision: null, mission: null, metaTitle: null, metaDescription: null }
+  const empty = { metaTitle: null, metaDescription: null }
   return {
     foundedYear: null,
     photoMediaId: null,
