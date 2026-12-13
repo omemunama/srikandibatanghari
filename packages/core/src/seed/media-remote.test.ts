@@ -72,6 +72,9 @@ describe('parseRemoteArgs', () => {
     expect(parseRemoteArgs(['--bucket', 'a b']).ok).toBe(false)
     expect(parseRemoteArgs(['--database', 'x;rm']).ok).toBe(false)
     expect(parseRemoteArgs(['--bucket', '../x']).ok).toBe(false)
+    expect(parseRemoteArgs(['--database', '-x']).ok).toBe(false)
+    expect(parseRemoteArgs(['--bucket', '.hidden']).ok).toBe(false)
+    expect(parseRemoteArgs(['--bucket', '_x']).ok).toBe(false)
   })
 
   it('never targets the backups bucket', () => {

@@ -34,7 +34,8 @@ export type RemoteOptions = {
 export type ParsedArgs = { ok: true; options: RemoteOptions } | { ok: false; error: string }
 
 const valueFlags = ['--bucket', '--database', '--config', '--assets'] as const
-const NAME = /^[A-Za-z0-9._-]+$/
+/** Starts with a letter or digit, so a value can never be read as a flag. */
+const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
 /**
  * `--apply` is opt-in and needs an explicit bucket, database and Wrangler config: there is no

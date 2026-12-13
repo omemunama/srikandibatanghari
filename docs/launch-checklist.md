@@ -81,15 +81,15 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
 
   Harapan: tanpa galat. Cek: `pnpm exec wrangler d1 execute DB --remote --command "select status, count(*) from service group by status"` menunjukkan 3 baris `draft`.
 - [ ] **[Asisten]** Bila database dipakai ulang atau seed diulang: hanya jenis daftar yang kosong yang terisi; Pengaturan/Tentang Kami tidak ditimpa. Tagline produksi disunting di admin bila seed terdahulu memakai teks lama.
-- [ ] **[Asisten]** Foto tidak ikut seed SQL di atas. Foto dan logo diisi terpisah oleh skrip ini, setelah bucket `sbi-media` ada (langkah 4) dan seed teks selesai. Aman diulang: hanya menambah, tidak pernah menghapus. Dari akar repo:
+- [ ] **[Asisten]** Foto tidak ikut seed SQL di atas. Foto dan logo diisi terpisah oleh skrip ini, setelah bucket `sbi-media` ada (langkah 4) dan seed teks selesai. Hanya menambah, tidak pernah menghapus. **Jangan diulang setelah pemilik mengubah foto di admin**: ulangan memasang kembali foto yang sudah dikosongkan pemilik dan membuat ulang 5 draf Galeri bila semua item Galeri dihapus. Dari akar repo:
 
   ```text
   bash scripts/prepare-assets.sh                     # mengisi .local-assets/ dari folder assets/
   pnpm --filter @sbi/core db:seed:media:remote       # dry run (bawaan): hanya mencetak rencana, tidak menyentuh remote
-  pnpm --filter @sbi/core db:seed:media:remote -- --apply --bucket sbi-media --database sbi-db --config <overlay wrangler>
+  pnpm --filter @sbi/core db:seed:media:remote -- --apply --bucket sbi-media --database sbi-db --config <file config>
   ```
 
-  Skrip mengunggah 9 objek (8 foto + logo) ke R2 dan menambah baris `media`. Skrip lalu menautkan foto ke Layanan (3), Armada (2), logo Pengaturan, dan membuat 5 item Galeri **Draft** (hanya bila Galeri masih kosong). Tautan hanya mengisi kolom yang masih kosong, jadi foto yang sudah dipilih pemilik di admin tidak ditimpa; baris yang sudah ada dicetak `already present`. Harapan akhir: `media 9, gallery_item 5, services with photo 3, fleet items with photo 2, logo set 1`. Foto bisa diganti atau dihapus kapan saja lewat admin; foto baru dari skrip tampil di situs setelah `MEDIA_BASE_URL` terpasang (langkah 4-5) dan item Galeri dipublikasikan pemilik di langkah 10. Jangan jalankan terhadap `sbi-backups`; skrip menolaknya.
+  Skrip mengunggah 9 objek (8 foto + logo) ke R2 dan menambah baris `media`. Skrip lalu menautkan foto ke Layanan (3), Armada (2), logo Pengaturan, dan membuat 5 item Galeri **Draft** (hanya bila Galeri masih kosong). Tautan hanya mengisi kolom yang masih kosong, jadi foto yang sudah dipilih pemilik di admin tidak ditimpa; baris yang sudah ada dicetak `already present`. `<file config>` adalah file konfigurasi yang memuat `database_id` asli (`apps/web/wrangler.jsonc` bila id asli sudah dikomit, selain itu overlay Anda). Harapan akhir: `media 9, gallery_item 5, services with photo 3, fleet items with photo 2, logo set 1`. Foto bisa diganti atau dihapus kapan saja lewat admin; foto baru dari skrip tampil di situs setelah `MEDIA_BASE_URL` terpasang (langkah 4-5) dan item Galeri dipublikasikan pemilik di langkah 10. Jangan jalankan terhadap `sbi-backups`; skrip menolaknya.
 
 ## 7. Klien OAuth Google (7a, sebelum deploy)
 

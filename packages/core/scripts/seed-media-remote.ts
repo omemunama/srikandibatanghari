@@ -12,23 +12,12 @@
  * git-ignored overlay such as apps/web/wrangler.poc.jsonc); its contents are never printed.
  */
 import { execFile } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { prepareAsset } from '../src/seed/media'
-import {
-  buildRemotePlan,
-  d1FileArgs,
-  d1QueryArgs,
-  parseD1Rows,
-  parseRemoteArgs,
-  presenceQuery,
-  r2PutArgs,
-  renderDryRun,
-  renderSql,
-} from '../src/seed/media-remote'
+import { buildRemotePlan, parseRemoteArgs, renderDryRun } from '../src/seed/media-remote'
+import { applyRemote } from '../src/seed/media-remote-apply'
 import { readStagedAssets, stagingDir } from './local-env'
 
 const run = promisify(execFile)
@@ -59,56 +48,23 @@ if (!options.apply) {
   process.exit(0)
 }
 
-const bucket = options.bucket!
-const database = options.database!
 const config = fromCaller(options.config!)
 
-/** Run Wrangler with an args array (no shell). On failure print Wrangler's own message, not the arguments. */
+/** Run Wrangler with an args array (no shell). Throws Wrangler's own message, not the arguments. */
 async function wr(wranglerArgs: string[]): Promise<string> {
   try {
     const { stdout } = await run(wrangler, wranglerArgs, { maxBuffer: 16 * 1024 * 1024 })
     return stdout
   } catch (e) {
     const err = e as { stdout?: string; stderr?: string }
-    console.error(`wrangler ${wranglerArgs.slice(0, 3).join(' ')} failed:\n${(err.stderr || err.stdout || String(e)).trim()}`)
-    process.exit(1)
+    throw new Error(`wrangler ${wranglerArgs.slice(0, 3).join(' ')} failed:\n${(err.stderr || err.stdout || String(e)).trim()}`)
   }
 }
 
-const query = async (command: string) => parseD1Rows<Record<string, number>>(await wr(d1QueryArgs({ database, command, config })))
-
-console.log(`Applying to bucket "${bucket}" and database "${database}" (remote). Additions only.\n`)
-
-// 1. Which media rows already exist (read-only)?
-const present = new Set(parseD1Rows<{ key: string }>(await wr(d1QueryArgs({ database, command: presenceQuery(plan.uploads.map((u) => u.key)), config }))).map((r) => r.key))
-
-// 2. Upload the objects whose row does not exist yet. The same key always holds the same bytes.
-const tmp = await mkdtemp(path.join(os.tmpdir(), 'sbi-media-seed-'))
+// One exit point, reached only after applyRemote's `finally` has removed its temp directory.
 try {
-  for (const u of plan.uploads) {
-    if (present.has(u.key)) {
-      console.log(`already present  ${u.key}  (${u.name})`)
-      continue
-    }
-    const file = path.join(tmp, u.name)
-    await writeFile(file, assetBytes.get(u.name)!)
-    await wr(r2PutArgs({ bucket, key: u.key, file, mime: u.mime, config }))
-    console.log(`uploaded         ${u.key}  ${u.size} bytes  (${u.name})`)
-  }
-
-  // 3. The additive SQL (media rows, links, gallery); idempotent by construction.
-  const sqlFile = path.join(tmp, 'media-seed.sql')
-  await writeFile(sqlFile, renderSql(plan))
-  await wr(d1FileArgs({ database, file: sqlFile, config }))
-  console.log('\nD1 statements applied.')
-} finally {
-  await rm(tmp, { recursive: true, force: true })
+  await applyRemote({ plan, bytes: assetBytes, bucket: options.bucket!, database: options.database!, config, run: wr, log: console.log })
+} catch (e) {
+  console.error(e instanceof Error ? e.message : String(e))
+  process.exit(1)
 }
-
-// 4. Read-only report of what is there now.
-const [m] = await query('SELECT count(*) AS n FROM media')
-const [g] = await query('SELECT count(*) AS n FROM gallery_item')
-const [s] = await query('SELECT count(*) AS n FROM service WHERE photo_media_id IS NOT NULL')
-const [f] = await query('SELECT count(*) AS n FROM fleet_item WHERE photo_media_id IS NOT NULL')
-const [l] = await query('SELECT count(*) AS n FROM settings WHERE logo_media_id IS NOT NULL')
-console.log(`Now in D1: media ${m?.n}, gallery_item ${g?.n}, services with photo ${s?.n}, fleet items with photo ${f?.n}, logo set ${l?.n}`)
