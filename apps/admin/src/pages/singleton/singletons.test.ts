@@ -101,3 +101,10 @@ describe('payload', () => {
     expect(MAX_LEGAL_DOCS).toBe(20)
   })
 })
+
+describe('about mission field', () => {
+  it('tells the editor to write one point per line (the public page shows a list)', () => {
+    const mission = singletonConfigs.about.fields.find((f) => f.name === 'mission')!
+    expect(mission.hint).toBe('Satu poin per baris')
+  })
+})

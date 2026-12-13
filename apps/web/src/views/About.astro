@@ -6,6 +6,7 @@ import PageBand from "../components/PageBand.astro";
 import PhotoFrame from "../components/PhotoFrame.astro";
 import { t } from "../i18n/ui";
 import Page from "../layouts/Page.astro";
+import { textLines } from "../lib/lines";
 import { richTextHtml } from "../lib/rich-text";
 import { hasContent } from "../lib/visibility";
 
@@ -24,6 +25,8 @@ const about = data.about!;
 const body = richTextHtml(about.bodyHtml);
 const vision = about.vision?.trim();
 const mission = about.mission?.trim();
+// The mission is one point per line (admin hint): several lines become a list, a single line stays a paragraph.
+const missionLines = textLines(mission);
 const legal = (about.legalDocs ?? []).filter((d) => hasContent(d?.name));
 const year = about.foundedYear;
 // About has no alt-text field: the photo is described by the company name (data, not invented).
@@ -68,7 +71,13 @@ const hasPhoto = Boolean(about.photo?.key);
           {mission && (
             <div>
               <h3>{t(locale, "about.mission")}</h3>
-              <p>{mission}</p>
+              {missionLines.length > 1 ? (
+                <ul class="visi-misi__daftar">
+                  {missionLines.map((line) => <li>{line}</li>)}
+                </ul>
+              ) : (
+                <p>{mission}</p>
+              )}
             </div>
           )}
         </div>

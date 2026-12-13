@@ -2,6 +2,7 @@
 import type { AreaView } from "@sbi/core";
 import type { Locale } from "@sbi/shared";
 import { t } from "../i18n/ui";
+import { areaDetail } from "../lib/areas";
 import { hasContent } from "../lib/visibility";
 
 /**
@@ -20,10 +21,6 @@ interface Props {
 const { locale, areas, animate = true, surface = "kapur" } = Astro.props;
 const on = (flag: boolean) => (flag ? "" : undefined);
 const items = areas.filter((a) => hasContent(a.name));
-const detail = (a: AreaView) => {
-  const kind = t(locale, a.kind === "port" ? "area.port" : "area.city");
-  return hasContent(a.province) ? `${a.province}, ${kind.toLowerCase()}` : kind;
-};
 ---
 {hasContent(items) && (
   <section id="area-layanan" class={`bagian permukaan-${surface}`} aria-labelledby="area-judul" data-alur={on(animate)}>
@@ -37,7 +34,7 @@ const detail = (a: AreaView) => {
             <span class="alur__titik" aria-hidden="true" data-alur-titik></span>
             <div data-alur-teks>
               <h3>{a.name}</h3>
-              <p class="spec">{detail(a)}</p>
+              <p class="spec">{areaDetail(locale, a)}</p>
             </div>
           </li>
         ))}

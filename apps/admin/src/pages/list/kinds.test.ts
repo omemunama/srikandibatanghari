@@ -181,4 +181,11 @@ describe('select options', () => {
     expect(values('areas', 'kind')).toEqual([...areaKinds])
     expect(values('gallery', 'category')).toEqual([...galleryCategories])
   })
+
+  it('offers Pulau for the island area type and shows it in the list subtitle', () => {
+    const island = kindMeta.areas.options.kind!.find((o) => o.value === 'island')
+    expect(island?.label).toBe('Pulau')
+    const item = { id: 1, status: 'draft', sortOrder: 0, createdAt: 0, updatedAt: 0, name: 'Kalimantan', province: null, kind: 'island' }
+    expect(kindMeta.areas.subtitleOf(item as never)).toBe('Pulau')
+  })
 })

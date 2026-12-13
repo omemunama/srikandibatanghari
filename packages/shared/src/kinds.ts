@@ -8,7 +8,8 @@ export function isListKind(value: string): value is ListKind {
 export const fleetCategories = ['dump_truck', 'excavator', 'barge', 'tugboat', 'other'] as const
 export type FleetCategory = (typeof fleetCategories)[number]
 
-export const areaKinds = ['city', 'port'] as const
+/** A region such as Kalimantan is an `island` (owner decision 2026-12-13). Stored as plain text: no migration. */
+export const areaKinds = ['city', 'port', 'island'] as const
 export type AreaKind = (typeof areaKinds)[number]
 
 export const galleryCategories = ['fleet', 'office'] as const

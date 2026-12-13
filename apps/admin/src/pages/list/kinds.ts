@@ -176,6 +176,7 @@ const fleetOptions: Option[] = [
 const areaOptions: Option[] = [
   { value: 'city', label: 'Kota' },
   { value: 'port', label: 'Pelabuhan' },
+  { value: 'island', label: 'Pulau' },
 ]
 const galleryOptions: Option[] = [
   { value: 'fleet', label: 'Armada' },

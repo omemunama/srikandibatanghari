@@ -1511,6 +1511,20 @@
     line-height: 1.5;
     white-space: pre-line;
   }
+  .visi-misi__daftar {
+    margin: var(--space-4) 0 0;
+    padding-left: 1.25em;
+    max-width: 52ch;
+    list-style: disc;
+    font-size: var(--t-lead);
+    line-height: 1.5;
+  }
+  .visi-misi__daftar li + li {
+    margin-top: 0.5em;
+  }
+  .permukaan-gelap .visi-misi__daftar li::marker {
+    color: var(--kuning);
+  }
   @media (min-width: 1024px) {
     .visi-misi {
       grid-template-columns: repeat(2, minmax(0, 1fr));

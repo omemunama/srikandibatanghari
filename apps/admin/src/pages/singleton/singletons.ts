@@ -115,7 +115,7 @@ export const singletonConfigs: Record<SingletonKind, SingletonConfig> = {
       { name: 'title', label: 'Judul', type: 'text', translatable: true, section: 'Teks' },
       { name: 'bodyHtml', label: 'Isi halaman', type: 'rich', translatable: true, section: 'Teks', hint: 'Gunakan tombol di atas editor untuk huruf tebal, miring, daftar, judul, dan tautan.' },
       { name: 'vision', label: 'Visi', type: 'textarea', translatable: true, section: 'Teks' },
-      { name: 'mission', label: 'Misi', type: 'textarea', translatable: true, section: 'Teks' },
+      { name: 'mission', label: 'Misi', type: 'textarea', translatable: true, section: 'Teks', hint: 'Satu poin per baris' },
       { name: 'metaTitle', label: 'Judul meta (SEO)', type: 'text', translatable: true, section: 'Teks' },
       { name: 'metaDescription', label: 'Deskripsi meta (SEO)', type: 'textarea', translatable: true, section: 'Teks' },
     ],

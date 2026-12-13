@@ -190,7 +190,7 @@ export const itemSchemas = {
     status,
     name: requiredText(200),
     province: optionalText(100),
-    kind: z.enum(areaKinds, { error: 'Tipe harus city atau port' }),
+    kind: z.enum(areaKinds, { error: 'Tipe harus city, port, atau island' }),
   }),
 
   industries: z
