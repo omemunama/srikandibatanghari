@@ -13,8 +13,13 @@ function setup(extraEnv: Record<string, unknown> = {}) {
   // /admin/ menyajikan index.html, sedangkan /admin/index.html dialihkan (307) ke /admin/.
   const assets = vi.fn(async (input: Request | string | URL) => {
     const url = new URL(input instanceof Request ? input.url : String(input), "http://localhost");
+    // Workers Static Assets redirects the slash-less directory URL to /admin/.
+    if (url.pathname === "/admin") {
+      return new Response(null, { status: 307, headers: { location: "/admin/" } });
+    }
     if (url.pathname === "/admin/") {
-      return new Response(ADMIN_INDEX, { headers: { "content-type": "text/html" } });
+      const head = input instanceof Request && input.method === "HEAD";
+      return new Response(head ? null : ADMIN_INDEX, { headers: { "content-type": "text/html" } });
     }
     if (url.pathname === "/admin/index.html") {
       return new Response(null, { status: 307, headers: { location: "/admin/" } });
@@ -24,7 +29,8 @@ function setup(extraEnv: Record<string, unknown> = {}) {
   });
   const env = { ASSETS: { fetch: assets }, ...extraEnv } as unknown as Env;
   const ctx = {} as ExecutionContext;
-  const call = (path: string, origin = "http://localhost") => routeRequest(new Request(`${origin}${path}`), env, ctx, deps);
+  const call = (path: string, origin = "http://localhost", init?: RequestInit) =>
+    routeRequest(new Request(`${origin}${path}`, init), env, ctx, deps);
   return { api, astro, assets, call, deps, env, ctx };
 }
 
@@ -63,6 +69,57 @@ describe("routeRequest", () => {
     const res = await call("/admin/assets/missing.js");
     expect(res.status).toBe(404);
     expect(await res.text()).not.toContain('id="root"');
+  });
+
+  it("serves an existing admin asset as is (no fallback to index.html)", async () => {
+    const { assets, call } = setup();
+    const res = await call("/admin/assets/app.js");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("console.log(1)");
+    expect(assets).toHaveBeenCalledTimes(1);
+  });
+
+  it("serves /admin/ directly and redirects /admin to /admin/ (307, not the SPA shell)", async () => {
+    const { call } = setup();
+    const index = await call("/admin/");
+    expect(index.status).toBe(200);
+    expect(await index.text()).toContain('id="root"');
+    const bare = await call("/admin");
+    expect(bare.status).toBe(307);
+    expect(bare.headers.get("Location")).toBe("/admin/");
+  });
+
+  it("admin deep link falls back for HEAD too, with no body", async () => {
+    const { call } = setup();
+    const res = await call("/admin/layanan/3", "http://localhost", { method: "HEAD" });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(await res.text()).toBe("");
+  });
+
+  it("the SPA fallback is for GET and HEAD only: other methods on an unknown admin route stay 404", async () => {
+    const { assets, call } = setup();
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      assets.mockClear();
+      const res = await call("/admin/layanan/3", "http://localhost", { method });
+      expect(res.status, method).toBe(404);
+      expect(await res.text(), method).not.toContain('id="root"');
+      expect(assets, method).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("a dotted last segment is a missing file, not a deep link (documented limit of the fallback)", async () => {
+    const { call } = setup();
+    const res = await call("/admin/layanan/a.b");
+    expect(res.status).toBe(404);
+    expect(await res.text()).not.toContain('id="root"');
+  });
+
+  it("the SPA fallback never reaches outside /admin: unknown public path goes to astro untouched", async () => {
+    const { astro, assets, call } = setup();
+    await call("/layanan/3");
+    expect(astro).toHaveBeenCalledTimes(1);
+    expect(assets).not.toHaveBeenCalled();
   });
 
   it("public path unaffected", async () => {
@@ -178,5 +235,77 @@ describe("routeRequest security headers", () => {
     expect(await res.text()).not.toContain("hunter2");
     expect(JSON.stringify(log.mock.calls)).not.toContain("hunter2");
     log.mockRestore();
+  });
+});
+
+describe("routeRequest host policy", () => {
+  const WWW = "https://www.srikandibatanghari.co.id";
+  const APEX = "https://srikandibatanghari.co.id";
+  const POC = "https://sbi-poc.example.workers.dev";
+
+  it("redirects www to the apex 301 without running any handler, and still adds the security headers", async () => {
+    const { api, astro, assets, call } = setup();
+    for (const path of ["/layanan?a=1", "/en/", "/api/health", "/admin/layanan/3"]) {
+      const res = await call(path, WWW);
+      expect(res.status, path).toBe(301);
+      expect(res.headers.get("Location"), path).toBe(`${APEX}${path}`);
+      expect(res.headers.get("Content-Security-Policy"), path).toContain("frame-ancestors 'none'");
+      expect(res.headers.get("Strict-Transport-Security"), path).toBe("max-age=31536000; includeSubDomains");
+      expect(res.headers.has("X-Robots-Tag"), path).toBe(false);
+    }
+    expect(api).not.toHaveBeenCalled();
+    expect(astro).not.toHaveBeenCalled();
+    expect(assets).not.toHaveBeenCalled();
+  });
+
+  it("redirects every method on www (a POST must not reach /api on the www host)", async () => {
+    const { api, call } = setup();
+    const res = await call("/api/auth/logout", WWW, { method: "POST" });
+    expect(res.status).toBe(301);
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  it("apex passes through to the handlers with no X-Robots-Tag", async () => {
+    const { astro, call } = setup();
+    const res = await call("/", APEX);
+    expect(await res.text()).toBe("astro");
+    expect(astro).toHaveBeenCalledTimes(1);
+    expect(res.headers.has("X-Robots-Tag")).toBe(false);
+  });
+
+  it("workers.dev gets X-Robots-Tag noindex on pages, api, admin assets, 404, redirect and 500, next to the security headers", async () => {
+    const { astro, call } = setup();
+    for (const path of ["/", "/en/", "/api/health", "/admin/", "/admin/layanan/3", "/admin/assets/missing.js", "/admin/index.html"]) {
+      const res = await call(path, POC);
+      expect(res.headers.get("X-Robots-Tag"), path).toBe("noindex");
+      expect(res.headers.get("Content-Security-Policy"), path).toContain("frame-ancestors 'none'");
+    }
+    astro.mockImplementation(async () => {
+      throw new Error("boom");
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failed = await call("/", POC);
+    expect(failed.status).toBe(500);
+    expect(failed.headers.get("X-Robots-Tag")).toBe("noindex");
+    log.mockRestore();
+  });
+
+  it("does not redirect or tag localhost", async () => {
+    const { call } = setup();
+    const res = await call("/", "http://localhost:4321");
+    expect(res.status).toBe(200);
+    expect(res.headers.has("X-Robots-Tag")).toBe(false);
+  });
+
+  it("does not turn two Set-Cookie headers into one (host and security wrappers keep them)", async () => {
+    const { api, call } = setup();
+    api.mockImplementation(() => {
+      const h = new Headers();
+      h.append("Set-Cookie", "a=1; Path=/; HttpOnly");
+      h.append("Set-Cookie", "b=2; Path=/; HttpOnly");
+      return new Response("x", { headers: h });
+    });
+    const res = await call("/api/x", POC);
+    expect(res.headers.getSetCookie()).toEqual(["a=1; Path=/; HttpOnly", "b=2; Path=/; HttpOnly"]);
   });
 });

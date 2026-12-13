@@ -1,4 +1,5 @@
 import type { Env } from "@sbi/api/env";
+import { applyHostPolicy, withHostHeaders } from "./host-policy";
 import { mediaOriginFromUrl, withSecurityHeaders } from "./security-headers";
 
 export type Deps = {
@@ -26,8 +27,9 @@ const ADMIN_INDEX = "/admin/";
 async function serveAdmin(r: Request, e: Env): Promise<Response> {
   const res = await e.ASSETS.fetch(r);
   const { pathname, origin } = new URL(r.url);
-  // Fallback SPA hanya untuk rute tanpa ekstensi; aset hilang tetap 404.
-  if (res.status === 404 && !hasFileExtension(pathname)) {
+  // Fallback SPA hanya untuk GET/HEAD pada rute tanpa ekstensi; aset hilang, dan metode lain,
+  // tetap 404 (POST ke rute admin tak dikenal tidak boleh dijawab dengan HTML SPA).
+  if (res.status === 404 && (r.method === "GET" || r.method === "HEAD") && !hasFileExtension(pathname)) {
     return e.ASSETS.fetch(new Request(new URL(ADMIN_INDEX, origin), r));
   }
   return res;
@@ -41,8 +43,10 @@ async function dispatch(r: Request, e: Env, c: ExecutionContext, d: Deps): Promi
 }
 
 /**
- * Route the request, then put the security headers on whatever came back: api, /admin assets
- * (404s and redirects included) and Astro pages (error pages included). A handler that throws
+ * Host policy first (`www` is redirected to the apex before any handler runs), then route the
+ * request, tag `*.workers.dev` responses `noindex`, and last put the security headers on whatever
+ * came back: the www redirect, api, /admin assets (404s and redirects included) and Astro pages
+ * (error pages included). A handler that throws
  * becomes a plain 500 that carries the headers too; only the error name is logged, never the
  * message, because messages can echo request data such as a cookie.
  */
@@ -50,7 +54,7 @@ export async function routeRequest(r: Request, e: Env, c: ExecutionContext, d: D
   const url = new URL(r.url);
   let res: Response;
   try {
-    res = await dispatch(r, e, c, d);
+    res = applyHostPolicy(r, e) ?? (await dispatch(r, e, c, d));
   } catch (err) {
     console.error("unhandled error in", url.pathname, err instanceof Error ? err.name : "error");
     res = new Response("Internal Server Error", {
@@ -58,7 +62,7 @@ export async function routeRequest(r: Request, e: Env, c: ExecutionContext, d: D
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
     });
   }
-  return withSecurityHeaders(res, {
+  return withSecurityHeaders(withHostHeaders(r, res), {
     mediaOrigin: mediaOriginFromUrl(e.MEDIA_BASE_URL),
     surface: isAdminPath(url.pathname) ? "admin" : "public",
     secure: url.protocol === "https:",
