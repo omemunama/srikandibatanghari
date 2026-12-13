@@ -18,7 +18,7 @@
  *   A7  page curtain on client-side navigation.         Reduced: no curtain.
  *   A8  header: solid after 64 px, hides on scroll down. Reduced: colour change only, never hides.
  *   A9  mobile menu panel.                              Reduced: panel appears at once.
- *   A10 gallery lightbox open/close (helpers below; the gallery itself is Task 17). Reduced: instant.
+ *   A10 gallery lightbox: scripts/lightbox.ts, loaded by the gallery page only. Reduced: instant.
  *   A11 micro-interactions: CSS only (global.css); reduced motion zeroes their durations.
  *
  * Lifecycle with Astro's <ClientRouter />: everything page-bound is set up on `astro:page-load`
@@ -528,20 +528,4 @@ function setupAnchors(signal: AbortSignal) {
     },
     { capture: true, signal },
   );
-}
-
-// ------------------------------------------------------------------ A10 lightbox (for Task 17)
-
-/** Open a gallery <dialog> with A10 (240 ms, opacity and 0.96 -> 1); instant under reduced motion. */
-export function openLightbox(dialog: HTMLDialogElement) {
-  dialog.showModal();
-  if (!motionOk()) return;
-  dialog.animate([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: EASE_KELUAR });
-}
-
-/** Close it with the reverse (160 ms); instant under reduced motion. */
-export function closeLightbox(dialog: HTMLDialogElement) {
-  if (!motionOk()) return dialog.close();
-  const anim = dialog.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.96)" }], { duration: 160, easing: EASE_KELUAR });
-  void anim.finished.then(() => dialog.close(), () => dialog.close());
 }
