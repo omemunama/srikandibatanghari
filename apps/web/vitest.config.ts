@@ -22,6 +22,8 @@ export default defineConfig(async () => {
     test: {
       name: "@sbi/web",
       setupFiles: ["./test/apply-migrations.ts"],
+      // Lets src/styles/tokens.test.ts read global.css with ?raw (otherwise CSS imports are empty).
+      css: { include: [/global\.css/] },
     },
   };
 });

@@ -1,5 +1,6 @@
 import { defineConfig } from "astro/config";
 import cloudflare from "@astrojs/cloudflare";
+import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   output: "server",
@@ -10,7 +11,7 @@ export default defineConfig({
   // make it always emit external files under /_astro/ instead. Do not loosen them without also
   // changing the CSP (see docs/security-checklist.md, "Yang harus diverifikasi ulang di Task 16").
   build: { inlineStylesheets: "never" },
-  vite: { build: { assetsInlineLimit: 0 } },
+  vite: { plugins: [tailwindcss()], build: { assetsInlineLimit: 0 } },
   // Indonesian at /, English at /en/. Keep in sync with src/i18n/locales.ts.
   // /admin and /api never reach Astro: routeRequest (src/router.ts) serves them first.
   i18n: {
