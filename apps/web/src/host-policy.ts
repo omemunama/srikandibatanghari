@@ -15,10 +15,13 @@ import type { Env } from "@sbi/api/env";
 const APEX_HOST = "srikandibatanghari.co.id";
 const WWW_HOST = `www.${APEX_HOST}`;
 
+/** `URL.hostname` is already lowercase and port-free; a fully-qualified trailing dot is not stripped. */
+const normalizeHostname = (hostname: string): string => hostname.replace(/\.$/, "");
+
 /** A 301 to the apex for the `www` host, otherwise `null` (the request continues). */
 export function applyHostPolicy(req: Request, _env: Pick<Env, "APP_ORIGIN">): Response | null {
   const url = new URL(req.url);
-  if (url.hostname !== WWW_HOST) return null;
+  if (normalizeHostname(url.hostname) !== WWW_HOST) return null;
   return new Response(null, {
     status: 301,
     headers: { Location: `https://${APEX_HOST}${url.pathname}${url.search}` },
@@ -26,7 +29,7 @@ export function applyHostPolicy(req: Request, _env: Pick<Env, "APP_ORIGIN">): Re
 }
 
 function isWorkersDev(hostname: string): boolean {
-  return hostname.endsWith(".workers.dev");
+  return normalizeHostname(hostname).endsWith(".workers.dev");
 }
 
 /**

@@ -29,6 +29,26 @@ describe("applyHostPolicy", () => {
     expect(applyHostPolicy(new Request("https://notwww.srikandibatanghari.co.id/x"), env)).toBeNull();
   });
 
+  it("www host with a trailing dot, uppercase or an explicit port still redirects to the apex", () => {
+    const loc = (url: string) => applyHostPolicy(new Request(url), env)?.headers.get("Location");
+    expect(loc("https://www.srikandibatanghari.co.id./layanan?a=1")).toBe("https://srikandibatanghari.co.id/layanan?a=1");
+    expect(loc("https://WWW.SRIKANDIBATANGHARI.CO.ID./x")).toBe("https://srikandibatanghari.co.id/x");
+    expect(loc("https://www.srikandibatanghari.co.id:443/x")).toBe("https://srikandibatanghari.co.id/x");
+    expect(loc("https://www.srikandibatanghari.co.id:8443/x")).toBe("https://srikandibatanghari.co.id/x");
+    expect(loc("https://www.srikandibatanghari.co.id.:8443/x")).toBe("https://srikandibatanghari.co.id/x");
+  });
+
+  it("apex host (also with trailing dot, uppercase, port) and look-alikes with a trailing dot pass through", () => {
+    for (const url of [
+      "https://srikandibatanghari.co.id./",
+      "https://SRIKANDIBATANGHARI.CO.ID/",
+      "https://srikandibatanghari.co.id:8443/",
+      "https://www.srikandibatanghari.co.id.evil.com./x",
+    ]) {
+      expect(applyHostPolicy(new Request(url), env), url).toBeNull();
+    }
+  });
+
   it("apex host passes through", () => {
     expect(applyHostPolicy(new Request("https://srikandibatanghari.co.id/layanan?a=1"), env)).toBeNull();
   });
@@ -49,6 +69,19 @@ describe("withHostHeaders", () => {
     for (const host of ["https://srikandibatanghari.co.id/", "https://www.srikandibatanghari.co.id/"]) {
       const res = withHostHeaders(new Request(host), new Response("ok"));
       expect(res.headers.has("X-Robots-Tag"), host).toBe(false);
+    }
+  });
+
+  it("workers.dev host with a trailing dot, uppercase or an explicit port still gets noindex", () => {
+    for (const url of ["https://x.workers.dev./", "https://X.WORKERS.DEV/", "https://x.workers.dev:8443/", "https://x.workers.dev.:8443/p?q=1"]) {
+      const res = withHostHeaders(new Request(url), new Response("ok"));
+      expect(res.headers.get("X-Robots-Tag"), url).toBe("noindex");
+    }
+  });
+
+  it("custom domain with a trailing dot, uppercase or a port gets no X-Robots-Tag", () => {
+    for (const url of ["https://srikandibatanghari.co.id./", "https://SRIKANDIBATANGHARI.CO.ID/", "https://srikandibatanghari.co.id:8443/", "https://workers.dev.evil.com./"]) {
+      expect(withHostHeaders(new Request(url), new Response("ok")).headers.has("X-Robots-Tag"), url).toBe(false);
     }
   });
 
