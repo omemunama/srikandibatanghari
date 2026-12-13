@@ -7,8 +7,9 @@
  * Animations), never through a style attribute string, because the CSP blocks inline styles.
  *
  * Inventory (direction.md 8.2), each with its reduced-motion branch:
- *   A1  hero entrance (ribbon, title lines, sentence and buttons, photo bridge), first load only.
- *       Reduced: everything visible at once (the CSS pre-paint hidden state never applies).
+ *   A1  hero entrance, first load only: the river ribbon draws itself. The title (the LCP
+ *       element), sentence, buttons and photo bridge are painted at first paint and never hidden
+ *       (Task 16 fix round 1, LCP budget). Reduced: the ribbon is simply drawn.
  *   A2  section rail, scrubbed, >= 1024 px.            Reduced: full line and dot.
  *   A3  photo reveal (clip, scale, caption strip).      Reduced: visible.
  *   A4  photo parallax inside the frame, >= 768 px.     Reduced: off.
@@ -26,12 +27,12 @@
  * RAF loops or listeners.
  */
 import { shouldAnimate } from "../lib/visibility";
+import { createCurtainState, curtainLoader, runIntroGuarded, wantsCurtain } from "./motion-logic";
 
 type Gsap = typeof import("gsap").gsap;
 type ScrollTriggerT = typeof import("gsap/ScrollTrigger").ScrollTrigger;
-type SplitTextT = typeof import("gsap/SplitText").SplitText;
 type LenisT = typeof import("lenis").default;
-type Motion = { gsap: Gsap; ScrollTrigger: ScrollTriggerT; SplitText: SplitTextT; Lenis: LenisT };
+type Motion = { gsap: Gsap; ScrollTrigger: ScrollTriggerT; Lenis: LenisT };
 
 const root = document.documentElement;
 const EASE_KERJA = "cubic-bezier(0.645, 0.045, 0.355, 1)"; // power2.inOut
@@ -41,7 +42,7 @@ const CURTAIN_OUT_MS = 280;
 
 const motionOk = () => shouldAnimate((q) => window.matchMedia(q));
 
-// `.js` cancels the CSS-only 2.5 s fallback reveal of the hero intro; this script takes over.
+// `.js` cancels the CSS-only 1 s fallback reveal of the hero ribbon; this script takes over.
 root.classList.add("js");
 
 let firstLoad = true;
@@ -50,21 +51,23 @@ let teardownMotion: (() => void) | null = null;
 let motionLib: Promise<Motion | null> | null = null;
 let lenis: InstanceType<LenisT> | null = null;
 
-/** Reveal the hero intro for good (also the safety net when GSAP never arrives). */
+/** Reveal the hero ribbon for good (also the safety net when GSAP is slow or never arrives). */
 function introDone() {
   root.classList.add("intro-siap");
+  window.clearTimeout(introSafety);
 }
-const introSafety = window.setTimeout(introDone, 2500);
+const introSafety = window.setTimeout(introDone, 1000);
+const curtainState = createCurtainState();
 
-/** GSAP, ScrollTrigger, SplitText and Lenis, bundled as separate chunks, fetched after first paint. */
+/** GSAP, ScrollTrigger and Lenis, bundled as separate chunks, fetched after first paint. */
 function loadMotion(): Promise<Motion | null> {
   motionLib ??= new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
     .then(() =>
-      Promise.all([import("gsap"), import("gsap/ScrollTrigger"), import("gsap/SplitText"), import("lenis")]),
+      Promise.all([import("gsap"), import("gsap/ScrollTrigger"), import("lenis")]),
     )
-    .then(([g, st, sp, l]) => {
-      g.gsap.registerPlugin(st.ScrollTrigger, sp.SplitText);
-      return { gsap: g.gsap, ScrollTrigger: st.ScrollTrigger, SplitText: sp.SplitText, Lenis: l.default };
+    .then(([g, st, l]) => {
+      g.gsap.registerPlugin(st.ScrollTrigger);
+      return { gsap: g.gsap, ScrollTrigger: st.ScrollTrigger, Lenis: l.default };
     })
     .catch((err: unknown) => {
       console.warn("motion unavailable; showing the static page", err instanceof Error ? err.name : err);
@@ -72,13 +75,6 @@ function loadMotion(): Promise<Motion | null> {
       return null;
     });
   return motionLib;
-}
-
-function fontsReady(maxMs: number): Promise<void> {
-  return Promise.race([document.fonts?.ready.then(() => undefined) ?? Promise.resolve(), wait(maxMs)]);
-}
-function wait(ms: number): Promise<void> {
-  return new Promise((r) => window.setTimeout(r, ms));
 }
 
 // ------------------------------------------------------------------ page lifecycle
@@ -94,7 +90,9 @@ document.addEventListener("astro:page-load", () => {
   setupMenu(signal);
   setupContactBar(signal);
   setupAnchors(signal);
-  curtainOut();
+  // Opens the curtain only if this navigation closed it (never on back/forward).
+  if (curtainState.finish()) curtainOut();
+  else hideCurtain();
 
   if (!motionOk()) {
     introDone();
@@ -114,10 +112,11 @@ document.addEventListener("astro:before-swap", () => {
 });
 
 // The router copies the new document's <html> attributes, which drops our classes; put them back
-// before the new page paints so the intro never flashes hidden.
+// before the new page paints so the ribbon never flashes hidden. The new page's curtain is only
+// closed when the curtain really closed for this navigation (forward links, not back/forward).
 document.addEventListener("astro:after-swap", () => {
   root.classList.add("js", "intro-siap");
-  coverCurtainNow();
+  if (curtainState.coverAfterSwap()) coverCurtainNow();
 });
 
 function teardownPage() {
@@ -131,7 +130,7 @@ function teardownPage() {
 // ------------------------------------------------------------------ GSAP: A1-A6 and Lenis
 
 function setupMotion(m: Motion, playIntro: boolean): () => void {
-  const { gsap, ScrollTrigger, SplitText, Lenis } = m;
+  const { gsap, ScrollTrigger, Lenis } = m;
   const mm = gsap.matchMedia();
   let tickerFn: ((time: number) => void) | null = null;
   let refreshTimer = 0;
@@ -159,7 +158,7 @@ function setupMotion(m: Motion, playIntro: boolean): () => void {
       gsap.ticker.add(tickerFn);
       gsap.ticker.lagSmoothing(0);
 
-      if (playIntro) heroIntro(m, tablet, context);
+      if (playIntro) heroIntro(m);
       else introDone();
 
       // A2 rail
@@ -192,9 +191,6 @@ function setupMotion(m: Motion, playIntro: boolean): () => void {
         const parallax = tablet && canParallax(img);
         revealPhoto(m, frame, img, strip, { tablet, parallax, scrollTrigger: { trigger: plate, start: "top 85%", once: true } });
         if (parallax) addParallax(m, frame, img);
-      }
-      for (const img of document.querySelectorAll<HTMLImageElement>("[data-jembatan] [data-plat-img]")) {
-        if (tablet && canParallax(img)) addParallax(m, img.parentElement as HTMLElement, img);
       }
 
       // A5 fleet spec rules
@@ -249,48 +245,19 @@ function setupMotion(m: Motion, playIntro: boolean): () => void {
     stopLenis(gsap);
   };
 
-  // A1: ribbon draws (1.8 s), title lines rise (from 0.2 s), sentence and buttons (from 0.9 s),
-  // photo bridge opens (from 1.1 s). The from-states are applied and the CSS pre-paint hidden
-  // state removed in the same frame, so nothing flashes.
-  function heroIntro(mo: Motion, tablet: boolean, context: gsap.Context) {
+  // A1: the ribbon draws itself (1.8 s, power2.inOut). Only the ribbon has a pre-paint hidden
+  // state (decorative, never the LCP element). If the 1 s safety net already revealed it, the
+  // static ribbon stays: no redraw, nothing flashes. Any error still ends with introDone().
+  function heroIntro(mo: Motion) {
     const g = mo.gsap;
-    const title = document.querySelector<HTMLElement>("[data-hero-judul]");
     const ribbon = document.querySelector<SVGElement>(".hero [data-pita]");
-    const follow = document.querySelectorAll<HTMLElement>("[data-hero-ikut]");
-    const bridge = document.querySelector<HTMLElement>("[data-jembatan]");
-    if (!title) return introDone();
-
-    // Created after an await, so added to the matchMedia context explicitly (reverted on teardown).
-    void fontsReady(800).then(() => context.add(() => {
-      if (!title.isConnected) return;
-      window.clearTimeout(introSafety);
-      const split = SplitText.create(title, { type: "lines", mask: "lines" });
-      const tl = g.timeline({ onComplete: () => split.revert() });
-
-      if (ribbon) {
-        g.set(ribbon.querySelectorAll(".pita__alur, .pita__topeng"), { strokeDashoffset: 1 });
-        tl.to(ribbon.querySelectorAll(".pita__alur, .pita__topeng"), { strokeDashoffset: 0, duration: 1.8, ease: "power2.inOut" }, 0);
-      }
-      g.set(split.lines, { yPercent: 100 });
-      tl.to(split.lines, { yPercent: 0, duration: 0.9, ease: "power3.out", stagger: 0.12 }, 0.2);
-      g.set(follow, { opacity: 0, y: 12 });
-      tl.to(follow, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out", stagger: 0.08 }, 0.9);
-
-      if (bridge) {
-        const frames = [...bridge.querySelectorAll<HTMLElement>("[data-plat-bingkai]")].filter((f) => f.offsetParent !== null);
-        frames.forEach((frame, i) => {
-          const img = frame.querySelector<HTMLImageElement>("[data-plat-img]");
-          const strip = frame.parentElement?.querySelector("[data-plat-strip]") ?? null;
-          if (!img) return;
-          const sub = g.timeline();
-          revealPhoto(mo, frame, img, strip, { tablet, parallax: tablet && canParallax(img), timeline: sub });
-          tl.add(sub, 1.1 + i * 0.15);
-        });
-      }
-      // The hidden state is only CSS; once the from-states are in place it can go.
-      g.set([title, ribbon, bridge].filter(Boolean), { opacity: 1 });
-      introDone();
-    }));
+    if (!ribbon || root.classList.contains("intro-siap")) return introDone();
+    runIntroGuarded(() => {
+      const paths = ribbon.querySelectorAll(".pita__alur, .pita__topeng");
+      g.set(paths, { strokeDashoffset: 1 });
+      g.set(ribbon, { opacity: 1 });
+      g.to(paths, { strokeDashoffset: 0, duration: 1.8, ease: "power2.inOut" });
+    }, introDone);
   }
 }
 
@@ -344,16 +311,15 @@ document.addEventListener("astro:before-preparation", (event) => {
     to: URL;
     loader: () => Promise<void>;
   };
+  // A new navigation starts clean: a flag left by an aborted one can never stick.
+  curtainState.reset();
   // No curtain: reduced motion, browser back/forward, or an anchor on the same page.
-  if (!motionOk() || e.navigationType === "traverse") return;
-  if (e.from.pathname === e.to.pathname && e.from.search === e.to.search) return;
+  if (!wantsCurtain({ reducedMotion: !motionOk(), navigationType: e.navigationType, from: e.from, to: e.to })) return;
   const el = curtain();
   if (!el) return;
-  const load = e.loader;
-  // The page is fetched while the curtain closes; a slow load simply keeps it closed.
-  e.loader = async () => {
-    await Promise.all([curtainIn(el), load()]);
-  };
+  // The page is fetched while the curtain closes; a slow load simply keeps it closed. A failed
+  // load resets the state and uncovers the page.
+  e.loader = curtainLoader(() => curtainIn(el), e.loader, curtainState, hideCurtain);
 });
 
 function curtainIn(el: HTMLElement): Promise<void> {
@@ -366,20 +332,26 @@ function curtainIn(el: HTMLElement): Promise<void> {
   return anim.finished.then(() => undefined, () => undefined);
 }
 
-let curtainCovering = false;
 /** After the swap the new page has a fresh, hidden curtain: close it before the first paint. */
 function coverCurtainNow() {
   const el = curtain();
-  if (!el || !motionOk()) return;
+  if (!el) return;
   el.style.visibility = "visible";
   el.style.clipPath = "inset(0 0% 0 0)";
-  curtainCovering = true;
+}
+
+/** Back to the resting state (hidden, no animation). */
+function hideCurtain() {
+  const el = curtain();
+  if (!el) return;
+  el.getAnimations().forEach((a) => a.cancel());
+  el.style.visibility = "";
+  el.style.clipPath = "";
 }
 
 function curtainOut() {
   const el = curtain();
-  if (!el || !curtainCovering) return;
-  curtainCovering = false;
+  if (!el) return;
   const anim = el.animate([{ clipPath: "inset(0 0% 0 0)" }, { clipPath: "inset(0 0 0 100%)" }], {
     duration: CURTAIN_OUT_MS,
     easing: EASE_KERJA,

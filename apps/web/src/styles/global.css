@@ -1351,16 +1351,17 @@
 }
 
 /* ------------------------------------------------------------------ motion: pre-paint state
- * Carry-forward (b): the hero entrance needs a hidden state before GSAP (loaded after first
- * paint) runs, without inline script or style. CSS only: under no-preference the intro elements
- * start hidden and a CSS animation reveals them after 2.5 s on its own (no JS, or JS failed).
- * scripts/animations.ts adds `.js` at once (cancelling that fallback while it is in charge) and
- * `.intro-siap` when the intro has started, finished, or been given up; reduced motion never hides.
+ * Only the decorative hero ribbon (A1) starts hidden, so it can draw itself; the title (the LCP
+ * element), sentence, buttons and photos are painted at first paint and never hidden. No inline
+ * script or style: under no-preference the ribbon starts hidden and a CSS animation reveals it
+ * after 1 s on its own (no JS, or JS failed). scripts/animations.ts adds `.js` at once (cancelling
+ * that fallback while it is in charge) and `.intro-siap` when the ribbon starts drawing, after
+ * 1 s at the latest, or on any error. Reduced motion never hides it.
  */
 @media (prefers-reduced-motion: no-preference) {
   html:not(.intro-siap) [data-intro] {
     opacity: 0;
-    animation: sbi-tampil 1ms linear 2.5s forwards;
+    animation: sbi-tampil 1ms linear 1s forwards;
   }
   html.js:not(.intro-siap) [data-intro] {
     animation: none;

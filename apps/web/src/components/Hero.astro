@@ -37,10 +37,10 @@ const [first, second] = photos;
   <RiverRibbon id="hero-pita" intro />
   <div class="kontainer">
     <div class="hero__isi">
-      <h1 id="hero-judul" class:list={["hero__judul", { "hero__judul--panjang": long }]} data-intro data-hero-judul>{title}</h1>
-      {areaSentence && <p class="hero__area lead" data-intro data-hero-ikut>{areaSentence}</p>}
+      <h1 id="hero-judul" class:list={["hero__judul", { "hero__judul--panjang": long }]} data-hero-judul>{title}</h1>
+      {areaSentence && <p class="hero__area lead">{areaSentence}</p>}
       {(whatsapp || mailto) && (
-        <div class="hero__aksi" data-intro data-hero-ikut>
+        <div class="hero__aksi">
           {whatsapp && (
             <a class="tombol tombol--putih" href={whatsapp} rel="noopener" target="_blank">
               <Icon name="chat" />
@@ -59,7 +59,7 @@ const [first, second] = photos;
   </div>
 </section>
 {first && (
-  <div class="jembatan" data-intro data-jembatan>
+  <div class="jembatan" data-jembatan>
     <div class="kontainer jembatan__dalam">
       {second && (
         <div class="jembatan__kedua">
