@@ -140,6 +140,27 @@ describe("preview", () => {
   });
 });
 
+describe("notFoundResponse", () => {
+  // Astro re-renders an empty-bodied 404 from a page as src/pages/404.astro (the themed page) and
+  // merges this response's headers into it; a body would be sent as-is instead.
+  it("has no body, so Astro renders the themed 404 page", () => {
+    for (const preview of [false, true]) {
+      const res = notFoundResponse(preview);
+      expect(res.status).toBe(404);
+      expect(res.body).toBeNull();
+      expect(res.headers.has("Content-Type")).toBe(false);
+    }
+  });
+
+  it("carries the preview headers only in preview", () => {
+    const pre = notFoundResponse(true);
+    expect(pre.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(pre.headers.get("X-Robots-Tag")).toBe("noindex");
+    const pub = notFoundResponse(false);
+    expect([...pub.headers.keys()]).toEqual([]);
+  });
+});
+
 describe("handlePublicRequest", () => {
   it("sets locals, keeps the page response intact and overrides a public Cache-Control in preview", async () => {
     const cookie = await adminCookie();

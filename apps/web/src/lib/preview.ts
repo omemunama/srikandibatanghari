@@ -79,15 +79,16 @@ export async function handlePublicRequest(
 
 /**
  * 404 for a slug the service does not return (unknown, or a draft seen by the
- * public). Identical for both, so a draft's existence is not revealed.
+ * public), or for an inner page with nothing to show. Identical for all, so a
+ * draft's existence is not revealed.
+ *
+ * Returned from a page frontmatter (`if (!view) return notFoundResponse(...)`). The
+ * body is deliberately null: Astro then renders src/pages/404.astro (the themed
+ * page, status 404) and merges these headers into it, so a preview 404 stays
+ * `private, no-store` + `noindex` (and the middleware adds them again anyway).
  */
 export function notFoundResponse(preview: boolean): Response {
   const headers = new Headers();
   if (preview) applyPreviewHeaders(headers);
-  return new Response("Not found", { status: 404, headers: withText(headers) });
-}
-
-function withText(headers: Headers): Headers {
-  headers.set("Content-Type", "text/plain; charset=utf-8");
-  return headers;
+  return new Response(null, { status: 404, headers });
 }

@@ -76,14 +76,29 @@ export type AboutView = {
     metaDescription: string | null
   }>
 
-export type HomeData = {
-  settings: SettingsView | null
-  services: ServiceView[]
+/**
+ * Which inner pages have something to show, for the navigation (apps/web/src/lib/nav.ts): visible
+ * services, fleet items and gallery photos (published, or also drafts in preview), and About
+ * content (profile text, vision, mission, founding year or a legal document; an empty editor's
+ * "<p></p>" does not count).
+ */
+export type SitePresence = { services: boolean; fleet: boolean; gallery: boolean; about: boolean }
+
+/** What every public page needs besides its own data: header/footer contact and service links. */
+export type PageShell = { settings: SettingsView | null; services: ServiceView[]; presence: SitePresence }
+
+export type HomeData = PageShell & {
   industries: IndustryView[]
   fleet: FleetView[]
   areas: AreaView[]
   clients: ClientView[]
 }
+
+export type AboutPageData = PageShell & { about: AboutView | null; clients: ClientView[] }
+export type ServicePageData = PageShell & { service: ServiceView | null }
+export type FleetPageData = PageShell & { fleet: FleetView[] }
+export type GalleryPageData = PageShell & { gallery: GalleryView[] }
+export type ContactPageData = PageShell & { areas: AreaView[] }
 
 export type PublicServiceOptions = {
   /** Admin preview only. Public rendering must leave this off. */
@@ -307,25 +322,106 @@ export function createPublicService(db: Db, opts: PublicServiceOptions = {}) {
       .limit(1)
   }
 
+  type AboutRow = Awaited<ReturnType<ReturnType<typeof aboutQuery>['execute']>>[number]
+  const toAbout = (r: AboutRow | undefined, locale: Locale): AboutView | null =>
+    r
+      ? {
+          foundedYear: r.row.foundedYear,
+          photo: toMedia(r.photo),
+          legalDocs: r.row.legalDocs,
+          ...localizeJoined(t.aboutTranslation, r.id, r.en, locale),
+        }
+      : null
+
+  // One statement answering "does this page have anything?" for the navigation. Same visibility
+  // rule as the lists (drafts only with includeDrafts). Services come from the services list that
+  // every page loads anyway (footer), so they are not counted here.
+  // Static SQL with table-qualified names (Drizzle renders column refs unqualified inside a
+  // subquery, which is ambiguous here). No value is interpolated except the fixed status filter.
+  const live = (table: string) => (includeDrafts ? sql.raw('1') : sql.raw(`${table}.status = 'published'`))
+  const presenceQuery = () =>
+    db
+      .select({
+        fleet: sql<number>`exists(select 1 from fleet_item where ${live('fleet_item')})`.mapWith(Number),
+        gallery: sql<number>`exists(select 1 from gallery_item inner join media on media.id = gallery_item.media_id where ${live('gallery_item')})`.mapWith(Number),
+        about: sql<number>`(exists(select 1 from about where about.id = 1 and (about.founded_year is not null or coalesce(about.legal_docs, '[]') not in ('[]', 'null')))
+          or exists(select 1 from about_translation where about_translation.entity_id = 1 and (trim(coalesce(about_translation.vision, '')) <> '' or trim(coalesce(about_translation.mission, '')) <> ''
+            or trim(replace(replace(replace(replace(coalesce(about_translation.body_html, ''), '<p>', ''), '</p>', ''), '<br>', ''), '&nbsp;', '')) <> '')))`.mapWith(Number),
+      })
+      .from(sql`(select 1)`)
+  type PresenceRow = Awaited<ReturnType<ReturnType<typeof presenceQuery>['execute']>>[number]
+  type ServiceRow = ServiceRows[number]
+
+  const toShell = (settingsRows: Parameters<typeof toSettings>[0][], serviceRows: ServiceRow[], presenceRows: PresenceRow[], locale: Locale): PageShell => {
+    const services = serviceRows.map((r) => toService(r, locale))
+    const p = presenceRows[0]
+    return {
+      settings: toSettings(settingsRows[0], locale),
+      services,
+      presence: { services: services.length > 0, fleet: Boolean(p?.fleet), gallery: Boolean(p?.gallery), about: Boolean(p?.about) },
+    }
+  }
+
+  async function servicesPage(locale: Locale): Promise<PageShell> {
+    const [settingsRows, services, presence] = await db.batch([settingsQuery(), servicesQuery(), presenceQuery()])
+    return toShell(settingsRows, services, presence, locale)
+  }
+
   return {
     async getHome(locale: Locale): Promise<HomeData> {
       // One round trip to D1 for the whole page (spec 4.2).
-      const [settingsRows, services, industries, fleet, areas, clients] = await db.batch([
+      const [settingsRows, services, presence, industries, fleet, areas, clients] = await db.batch([
         settingsQuery(),
         servicesQuery(),
+        presenceQuery(),
         industriesQuery(),
         fleetQuery(),
         areasQuery(),
         clientsQuery(),
       ])
       return {
-        settings: toSettings(settingsRows[0], locale),
-        services: services.map((r) => toService(r, locale)),
+        ...toShell(settingsRows, services, presence, locale),
         industries: industries.map((r) => toIndustry(r, locale)),
         fleet: fleet.map((r) => toFleet(r, locale)),
         areas: areas.map(toArea),
         clients: clients.map(toClient),
       }
+    },
+
+    // Inner pages (Task 17): each is one db.batch (one D1 round trip), like getHome.
+
+    async getAboutPage(locale: Locale): Promise<AboutPageData> {
+      const [settingsRows, services, presence, about, clients] = await db.batch([
+        settingsQuery(),
+        servicesQuery(),
+        presenceQuery(),
+        aboutQuery(),
+        clientsQuery(),
+      ])
+      return { ...toShell(settingsRows, services, presence, locale), about: toAbout(about[0], locale), clients: clients.map(toClient) }
+    },
+
+    getServicesPage: servicesPage,
+
+    /** The detail comes from the same visible-services list: a draft or unknown slug is null. */
+    async getServicePage(slug: string, locale: Locale): Promise<ServicePageData> {
+      const shell = await servicesPage(locale)
+      return { ...shell, service: shell.services.find((s) => s.slug === slug) ?? null }
+    },
+
+    async getFleetPage(locale: Locale): Promise<FleetPageData> {
+      const [settingsRows, services, presence, fleet] = await db.batch([settingsQuery(), servicesQuery(), presenceQuery(), fleetQuery()])
+      return { ...toShell(settingsRows, services, presence, locale), fleet: fleet.map((r) => toFleet(r, locale)) }
+    },
+
+    async getGalleryPage(locale: Locale): Promise<GalleryPageData> {
+      const [settingsRows, services, presence, gallery] = await db.batch([settingsQuery(), servicesQuery(), presenceQuery(), galleryQuery()])
+      return { ...toShell(settingsRows, services, presence, locale), gallery: gallery.map((r) => toGallery(r, locale)) }
+    },
+
+    async getContactPage(locale: Locale): Promise<ContactPageData> {
+      const [settingsRows, services, presence, areas] = await db.batch([settingsQuery(), servicesQuery(), presenceQuery(), areasQuery()])
+      return { ...toShell(settingsRows, services, presence, locale), areas: areas.map(toArea) }
     },
 
     async listServices(locale: Locale): Promise<ServiceView[]> {
@@ -347,13 +443,7 @@ export function createPublicService(db: Db, opts: PublicServiceOptions = {}) {
 
     async getAbout(locale: Locale): Promise<AboutView | null> {
       const [r] = await aboutQuery()
-      if (!r) return null
-      return {
-        foundedYear: r.row.foundedYear,
-        photo: toMedia(r.photo),
-        legalDocs: r.row.legalDocs,
-        ...localizeJoined(t.aboutTranslation, r.id, r.en, locale),
-      }
+      return toAbout(r, locale)
     },
 
     async getSettings(locale: Locale): Promise<SettingsView | null> {

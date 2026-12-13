@@ -156,6 +156,7 @@ describe('createPublicService', () => {
     expect(home).toEqual({
       settings: null,
       services: [],
+      presence: { services: false, fleet: false, gallery: false, about: false },
       industries: [],
       fleet: [],
       areas: [],
@@ -225,5 +226,106 @@ describe('createPublicService', () => {
       const svc = createPublicService(testDb(), { includeDrafts: 'yes' as unknown as boolean })
       expect((await svc.listServices('id')).map((x) => x.slug)).toEqual(['svc-PUB'])
     })
+  })
+})
+
+describe('inner page queries (Task 17)', () => {
+  async function seedSite(status: 'published' | 'draft' = 'published') {
+    const db = testDb()
+    const [m] = await db.insert(schema.media).values({ key: 'g/a.webp', mime: 'image/webp', size: 10, width: 800, height: 600 }).returning()
+    await db.insert(schema.settings).values({ id: 1, companyName: 'PT SBI', whatsapp: '087872611698' })
+    await seedService({ slug: 'sewa-tongkang', status, titleId: 'Sewa Tongkang', titleEn: 'Barge Rental' })
+    await db.insert(schema.fleetItem).values({ status, name: 'MT50', category: 'dump_truck', quantity: 4, photoMediaId: m!.id })
+    await db.insert(schema.galleryItem).values({ status, mediaId: m!.id, category: 'fleet' })
+    await db.insert(schema.serviceArea).values({ status, name: 'Jambi', kind: 'city' })
+    await db.insert(schema.client).values({ status, name: 'PT Klien' })
+    return m!
+  }
+
+  async function seedAbout(fields: { foundedYear?: number | null; legalDocs?: { name: string; number?: string }[] | null; bodyHtml?: string | null; vision?: string | null }) {
+    const db = testDb()
+    await db.insert(schema.about).values({ id: 1, foundedYear: fields.foundedYear ?? null, legalDocs: fields.legalDocs ?? null })
+    await db.insert(schema.aboutTranslation).values({ entityId: 1, locale: 'id', title: 'Tentang', bodyHtml: fields.bodyHtml ?? null, vision: fields.vision ?? null })
+  }
+
+  const pages = (svc: ReturnType<typeof createPublicService>) => ({
+    about: () => svc.getAboutPage('id'),
+    services: () => svc.getServicesPage('id'),
+    service: () => svc.getServicePage('sewa-tongkang', 'id'),
+    fleet: () => svc.getFleetPage('id'),
+    gallery: () => svc.getGalleryPage('id'),
+    contact: () => svc.getContactPage('id'),
+  })
+
+  it('each page reads D1 in exactly one batch', async () => {
+    await seedSite()
+    for (const [name, load] of Object.entries(pages(createPublicService(testDb())))) {
+      const { d1, counts } = countD1Calls(env.DB)
+      const loadWith = pages(createPublicService(getDb(d1)))[name as keyof ReturnType<typeof pages>]
+      await loadWith()
+      expect(counts, name).toMatchObject({ batch: 1, direct: 0, exec: 0 })
+      expect(load).toBeTypeOf('function')
+    }
+  })
+
+  it('pages return their data plus the shared settings, services and presence', async () => {
+    await seedSite()
+    const svc = createPublicService(testDb())
+    const fleet = await svc.getFleetPage('en')
+    expect(fleet.settings?.companyName).toBe('PT SBI')
+    expect(fleet.services.map((s) => s.title)).toEqual(['Barge Rental'])
+    expect(fleet.fleet).toEqual(await svc.listFleet('en'))
+    expect(fleet.presence).toEqual({ services: true, fleet: true, gallery: true, about: false })
+    expect((await svc.getGalleryPage('en')).gallery).toEqual(await svc.listGallery('en'))
+    expect((await svc.getContactPage('id')).areas.map((a) => a.name)).toEqual(['Jambi'])
+    const about = await svc.getAboutPage('id')
+    expect(about.about).toBeNull()
+    expect(about.clients.map((c) => c.name)).toEqual(['PT Klien'])
+    expect((await svc.getServicePage('sewa-tongkang', 'en')).service?.title).toBe('Barge Rental')
+    expect((await svc.getHome('id')).presence).toEqual({ services: true, fleet: true, gallery: true, about: false })
+  })
+
+  it('drafts are invisible to the public on every page and in presence', async () => {
+    await seedSite('draft')
+    const svc = createPublicService(testDb())
+    const none = { services: false, fleet: false, gallery: false, about: false }
+    expect((await svc.getServicePage('sewa-tongkang', 'id')).service).toBeNull()
+    expect((await svc.getServicePage('tidak-ada', 'id')).service).toBeNull()
+    expect((await svc.getServicesPage('id')).services).toEqual([])
+    expect((await svc.getFleetPage('id')).fleet).toEqual([])
+    expect((await svc.getGalleryPage('id')).gallery).toEqual([])
+    expect((await svc.getContactPage('id')).areas).toEqual([])
+    expect((await svc.getAboutPage('id')).clients).toEqual([])
+    for (const load of Object.values(pages(svc))) expect((await load()).presence).toEqual(none)
+    expect((await svc.getHome('id')).presence).toEqual(none)
+  })
+
+  it('includeDrafts shows drafts on every page and in presence', async () => {
+    await seedSite('draft')
+    const svc = createPublicService(testDb(), { includeDrafts: true })
+    expect((await svc.getServicePage('sewa-tongkang', 'id')).service?.status).toBe('draft')
+    expect((await svc.getFleetPage('id')).fleet).toHaveLength(1)
+    expect((await svc.getGalleryPage('id')).gallery).toHaveLength(1)
+    expect((await svc.getContactPage('id')).areas).toHaveLength(1)
+    expect((await svc.getAboutPage('id')).clients).toHaveLength(1)
+    for (const load of Object.values(pages(svc))) {
+      expect((await load()).presence).toMatchObject({ services: true, fleet: true, gallery: true })
+    }
+  })
+
+  it('about presence follows the About content (an empty editor does not count)', async () => {
+    const presence = async () => (await createPublicService(testDb()).getServicesPage('id')).presence.about
+    expect(await presence()).toBe(false)
+    await seedAbout({ bodyHtml: '<p></p>' })
+    expect(await presence()).toBe(false)
+    await resetDb(testDb())
+    await seedAbout({ legalDocs: [] })
+    expect(await presence()).toBe(false)
+    for (const fields of [{ bodyHtml: '<p>Profil</p>' }, { vision: 'Visi' }, { foundedYear: 2015 }, { legalDocs: [{ name: 'NIB', number: '1' }] }]) {
+      await resetDb(testDb())
+      await seedAbout(fields)
+      expect(await presence(), JSON.stringify(fields)).toBe(true)
+      expect((await createPublicService(testDb()).getAboutPage('id')).about?.title).toBe('Tentang')
+    }
   })
 })
