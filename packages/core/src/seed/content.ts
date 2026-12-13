@@ -7,9 +7,9 @@
  *  - Nothing invented: no founding year, statistics, certifications, legal
  *    numbers, addresses or phone numbers. Those stay empty.
  *  - The one exception is the About body, vision and mission: the owner's own text
- *    (given 2026-12-12/13, Indonesian). The English is the assistant's literal draft
- *    translation, flagged for the owner in docs/content-review.md. The copy guards in
- *    content.test.ts exempt exactly those strings (OWNER_PROVIDED_TEXT).
+ *    (Indonesian given 2026-12-12/13; the English is the owner's own final text of
+ *    2026-12-13), both verbatim. The copy guards in content.test.ts exempt exactly
+ *    those strings (OWNER_PROVIDED_TEXT).
  *  - The only digits in any text are the contacts and the model name LGMG MT50;
  *    the only numbers are the two fleet quantities the owner gave (4 and 1).
  *  - Outside the owner's About text, copy states only what spec section 13 gives: the three service names, the
