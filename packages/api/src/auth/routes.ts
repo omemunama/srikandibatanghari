@@ -7,7 +7,7 @@ import { clientIp, rateLimit } from '../middleware/rate-limit'
 import { requireAdmin } from '../middleware/require-admin'
 import { isSecureOrigin } from '../middleware/same-origin'
 import { isAllowedAdmin, normalizeEmail } from './allowlist'
-import { CALLBACK_PATH, GOOGLE_SCOPES, createGoogleClient, readGoogleIdentity, type GoogleClientFactory } from './google'
+import { CALLBACK_PATH, GOOGLE_SCOPES, createGoogleClient, isOAuthConfigured, readGoogleIdentity, type GoogleClientFactory } from './google'
 import { SESSION_MAX_AGE_SEC, clearSessionCookie, createSession, deleteSession, sessionCookie, sessionCookieName } from './session'
 
 const STATE_COOKIE = 'oauth_state'
@@ -58,7 +58,15 @@ export function authRoutes(o: { google?: GoogleClientFactory } = {}) {
   app.use('/google', rateLimit({ key: loginKey, ...LOGIN_RATE_LIMIT }))
   app.use('/google/callback', rateLimit({ key: loginKey, ...LOGIN_RATE_LIMIT, onLimited: (c) => loginError(c, 'rate_limited') }))
 
+  // Missing Google secrets must fail loudly (503), not crash or redirect to a broken Google URL.
+  // Checked before the factory so an injected factory cannot bypass it. No cookie is set.
+  const notConfigured = (c: Context) => {
+    c.header('Cache-Control', 'no-store')
+    return c.json({ error: { code: 'oauth_not_configured' } }, 503)
+  }
+
   app.get('/google', (c) => {
+    if (!isOAuthConfigured(c.env)) return notConfigured(c)
     const secure = isSecureOrigin(c.env)
     const state = generateState()
     const verifier = generateCodeVerifier()
@@ -69,6 +77,7 @@ export function authRoutes(o: { google?: GoogleClientFactory } = {}) {
   })
 
   app.get('/google/callback', async (c) => {
+    if (!isOAuthConfigured(c.env)) return notConfigured(c)
     const secure = isSecureOrigin(c.env)
     // Failures redirect to the login page; headers set via c.header() (cookie clearing) still apply.
     const fail = (code: LoginErrorCode) => loginError(c, code)
@@ -91,7 +100,7 @@ export function authRoutes(o: { google?: GoogleClientFactory } = {}) {
       return fail('oauth_failed')
     }
 
-    const identity = readGoogleIdentity(idToken, c.env.GOOGLE_CLIENT_ID)
+    const identity = readGoogleIdentity(idToken, c.env.GOOGLE_CLIENT_ID.trim())
     if (!identity) return fail('oauth_failed')
     if (!isAllowedAdmin(identity.email, identity.emailVerified, c.env.ADMIN_EMAILS)) {
       return fail('forbidden')

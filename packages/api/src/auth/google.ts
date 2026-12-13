@@ -19,8 +19,23 @@ export function callbackUrl(env: Pick<Env, 'APP_ORIGIN'>): string {
   return `${origin}${CALLBACK_PATH}`
 }
 
-export const createGoogleClient: GoogleClientFactory = (env) =>
-  new Google(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, callbackUrl(env))
+/** True when both Google OAuth secrets are set to something other than blank. */
+export function isOAuthConfigured(env: Partial<Pick<Env, 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET'>>): boolean {
+  const set = (v: unknown) => typeof v === 'string' && v.trim() !== ''
+  return set(env.GOOGLE_CLIENT_ID) && set(env.GOOGLE_CLIENT_SECRET)
+}
+
+export class OAuthNotConfiguredError extends Error {
+  constructor() {
+    super('GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are not set')
+    this.name = 'OAuthNotConfiguredError'
+  }
+}
+
+export const createGoogleClient: GoogleClientFactory = (env) => {
+  if (!isOAuthConfigured(env)) throw new OAuthNotConfiguredError()
+  return new Google(env.GOOGLE_CLIENT_ID.trim(), env.GOOGLE_CLIENT_SECRET.trim(), callbackUrl(env))
+}
 
 const GOOGLE_ISSUERS = new Set(['https://accounts.google.com', 'accounts.google.com'])
 

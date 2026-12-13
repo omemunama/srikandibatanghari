@@ -84,6 +84,62 @@ function expectLoginError(res: Response, code: string) {
   expect(setCookies(res).some((c) => c.startsWith(`${sessionCookieName(false)}=`) && !c.includes('Max-Age=0'))).toBe(false)
 }
 
+describe('GET /api/auth/google when OAuth is not configured', () => {
+  beforeEach(() => resetAuthTables(testDb()))
+
+  const unset: Array<[string, Partial<Env>]> = [
+    ['unset', { GOOGLE_CLIENT_ID: undefined as unknown as string }],
+    ['empty', { GOOGLE_CLIENT_ID: '' }],
+    ['whitespace', { GOOGLE_CLIENT_ID: '   ' }],
+  ]
+
+  it('google login returns 503 when client id is missing', async () => {
+    for (const [label, o] of unset) {
+      const res = await createApi().request('/api/auth/google', {}, testEnv(o))
+      expect(res.status, label).toBe(503)
+      expect(await res.json(), label).toEqual({ error: { code: 'oauth_not_configured' } })
+      expect(res.headers.get('Location'), label).toBeNull()
+    }
+  })
+
+  it('google login returns 503 when client secret is missing', async () => {
+    for (const v of [undefined as unknown as string, '', '  \t ']) {
+      const res = await createApi().request('/api/auth/google', {}, testEnv({ GOOGLE_CLIENT_SECRET: v }))
+      expect(res.status).toBe(503)
+      expect(await res.json()).toEqual({ error: { code: 'oauth_not_configured' } })
+      expect(res.headers.get('Location')).toBeNull()
+    }
+  })
+
+  it('google login sets no cookies when not configured', async () => {
+    for (const o of [{ GOOGLE_CLIENT_ID: '' }, { GOOGLE_CLIENT_SECRET: '' }]) {
+      const res = await createApi().request('/api/auth/google', {}, testEnv(o))
+      expect(setCookies(res)).toHaveLength(0)
+      expect(res.headers.get('Set-Cookie')).toBeNull()
+    }
+  })
+
+  it('fails closed with the same 503 JSON on the real client factory (no mock)', async () => {
+    const res = await createApi().request('/api/auth/google', {}, testEnv({ GOOGLE_CLIENT_ID: '' }))
+    expect(res.status).toBe(503)
+    expect(res.headers.get('Cache-Control')).toBe('no-store')
+  })
+
+  it('callback also returns 503 (no crash, no session, no redirect) when not configured', async () => {
+    const db = testDb()
+    for (const o of [{ GOOGLE_CLIENT_ID: '' }, { GOOGLE_CLIENT_SECRET: ' ' }]) {
+      const google = mockGoogle()
+      const res = await callback(createApi({ google: google.factory }), 'code=abc&state=x', 'oauth_state=x; oauth_verifier=y', testEnv(o))
+      expect(res.status).toBe(503)
+      expect(await res.json()).toEqual({ error: { code: 'oauth_not_configured' } })
+      expect(res.headers.get('Location')).toBeNull()
+      expect(setCookies(res)).toHaveLength(0)
+      expect(google.validate).not.toHaveBeenCalled()
+    }
+    expect(await db.select().from(schema.adminSession)).toHaveLength(0)
+  })
+})
+
 describe('GET /api/auth/google/callback', () => {
   const db = testDb()
   beforeEach(() => resetAuthTables(db))
@@ -135,6 +191,14 @@ describe('GET /api/auth/google/callback', () => {
 
   it('rejects everyone when ADMIN_EMAILS is empty', async () => {
     const env = testEnv({ ADMIN_EMAILS: '' })
+    const app = createApi({ google: mockGoogle().factory })
+    const { state, cookies } = await startLogin(app, env)
+    expectLoginError(await callback(app, `code=abc&state=${state}`, cookies, env), 'forbidden')
+    expect(await db.select().from(schema.adminSession)).toHaveLength(0)
+  })
+
+  it('rejects everyone when ADMIN_EMAILS is unset', async () => {
+    const env = testEnv({ ADMIN_EMAILS: undefined as unknown as string })
     const app = createApi({ google: mockGoogle().factory })
     const { state, cookies } = await startLogin(app, env)
     expectLoginError(await callback(app, `code=abc&state=${state}`, cookies, env), 'forbidden')
