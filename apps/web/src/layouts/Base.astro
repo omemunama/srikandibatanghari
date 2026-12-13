@@ -42,6 +42,7 @@ const canonical = `${origin}${localePath(locale, path)}`;
     {!error && <link rel="canonical" href={canonical} />}
     {!error && alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
     <meta name="theme-color" content="#008352" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" as="font" type="font/woff2" href={marcellusUrl} crossorigin />
     <link rel="preload" as="font" type="font/woff2" href={barlowUrl} crossorigin />
     <ClientRouter fallback="swap" />
