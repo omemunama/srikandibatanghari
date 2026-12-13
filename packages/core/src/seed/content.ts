@@ -33,7 +33,14 @@ export type AssetName = (typeof assetNames)[number]
 
 type Bilingual<T> = { id: T; en: T }
 
-const TAGLINE = 'YOUR TRUSTED PARTNER IN MINING, TRANSPORTATION & LOGISTICS'
+/**
+ * The owner's tagline (spec 13 gives it in capitals) in the sentence case the owner approved on
+ * 2026-12-13, plus the approved Indonesian version (docs/design/direction.md section 13, decision 3).
+ */
+const TAGLINE = {
+  id: 'Mitra tepercaya Anda dalam pertambangan, transportasi, dan logistik',
+  en: 'Your trusted partner in mining, transportation & logistics',
+}
 
 type SeedService = {
   status: 'draft'
@@ -88,14 +95,13 @@ export const seedContent: SeedContent = {
     logo: 'logo',
     translations: {
       id: {
-        // The owner gave one English tagline; there is no Indonesian version yet.
-        tagline: TAGLINE,
+        tagline: TAGLINE.id,
         seoTitle: 'PT Srikandi Batanghari Indonesia - Ekspedisi, Sewa Truk, dan Sewa Tongkang',
         seoDescription:
           'Jasa ekspedisi dan pengangkutan, sewa truk dan armada angkutan, serta sewa tongkang dan transportasi sungai.',
       },
       en: {
-        tagline: TAGLINE,
+        tagline: TAGLINE.en,
         seoTitle: 'PT Srikandi Batanghari Indonesia - Expedition, Truck Rental, and Barge Rental',
         seoDescription:
           'Expedition and transportation, truck and transport fleet rental, and barge rental and river transportation services.',

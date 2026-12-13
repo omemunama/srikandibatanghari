@@ -102,9 +102,14 @@ describe('seedContent (pure data)', () => {
   })
 
   it('seed tagline is YOUR TRUSTED PARTNER IN MINING, TRANSPORTATION & LOGISTICS', () => {
-    const tagline = 'YOUR TRUSTED PARTNER IN MINING, TRANSPORTATION & LOGISTICS'
-    expect(seedContent.settings.translations.id.tagline).toBe(tagline)
-    expect(seedContent.settings.translations.en.tagline).toBe(tagline)
+    // Test name kept from Task 21. The owner approved sentence case on 2026-12-13
+    // (docs/design/direction.md section 13, decision 3) and an Indonesian version.
+    expect(seedContent.settings.translations.id.tagline).toBe(
+      'Mitra tepercaya Anda dalam pertambangan, transportasi, dan logistik',
+    )
+    expect(seedContent.settings.translations.en.tagline).toBe(
+      'Your trusted partner in mining, transportation & logistics',
+    )
   })
 
   it('every seeded item is draft', () => {
@@ -176,9 +181,10 @@ function seedStrings(): string[] {
   return out
 }
 
-/** The owner's own words: the tagline and the three industry names (spec section 13). */
+/** The owner's own words: the approved taglines and the three industry names (spec section 13). */
 const OWNER_WORDS = [
   seedContent.settings.translations.id.tagline,
+  seedContent.settings.translations.en.tagline,
   ...seedContent.industries.flatMap((i) => [i.translations.id.name, i.translations.en.name]),
 ]
 const withoutOwnerWords = (text: string) => OWNER_WORDS.reduce((acc, w) => acc.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\&]/g, '\\$&'), 'gi'), ''), text)

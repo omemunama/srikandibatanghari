@@ -24,7 +24,7 @@ Sebelas nama klien masuk sebagai **disembunyikan** (draf). Sebelum ditampilkan, 
 
 ### 1.3 Hal lain yang perlu dilihat
 
-- **Tagline versi Indonesia belum ada.** Tagline English dari pemilik dipakai untuk kedua bahasa.
+- **Tagline** memakai versi yang disetujui pemilik pada 13 Des 2026 (`docs/design/direction.md` bagian 13, butir 3): huruf besar-kecil untuk English dan versi Indonesia baru.
 - **Terjemahan nama industri** ("Pertambangan", "Perkebunan", "Perdagangan dan Distribusi Komoditas") adalah usulan dari "Mining", "Plantation", dan "Perdagangan dan Distribusi Komoditas" di data pemilik.
 - **Area layanan:** data hanya memuat nama. Kolom provinsi dikosongkan dan tipe diisi "kota" sebagai nilai awal (Kalimantan sebenarnya wilayah, bukan kota). Ubah di menu Area Layanan bila perlu.
 - **Armada:** kolom spesifikasi dikosongkan karena pemilik hanya memberi model dan jumlah. Hanya dump truck LGMG MT50 (4 unit) dan tongkang (1 unit) yang ditampilkan, sesuai keputusan pemilik. Ekskavator Zoomlion dan kapal tunda milik perusahaan sengaja tidak dimasukkan sebagai item armada; keduanya muncul di foto Galeri saja. Tulisan "TIANA BS 01" di foto tongkang tidak dipakai sebagai nama karena belum dikonfirmasi.
@@ -67,10 +67,10 @@ Semua item di bawah, kecuali Pengaturan Perusahaan dan Tentang Kami, berstatus *
 - Nama PT: PT Srikandi Batanghari Indonesia
 - WhatsApp: 087872611698 (menjadi https://wa.me/6287872611698)
 - Email: srikandibatanghariindonesia@gmail.com
-- Tagline (ID): YOUR TRUSTED PARTNER IN MINING, TRANSPORTATION & LOGISTICS
+- Tagline (ID): Mitra tepercaya Anda dalam pertambangan, transportasi, dan logistik
 - Judul SEO (ID): PT Srikandi Batanghari Indonesia - Ekspedisi, Sewa Truk, dan Sewa Tongkang
 - Deskripsi SEO (ID): Jasa ekspedisi dan pengangkutan, sewa truk dan armada angkutan, serta sewa tongkang dan transportasi sungai.
-- Tagline (EN): YOUR TRUSTED PARTNER IN MINING, TRANSPORTATION & LOGISTICS
+- Tagline (EN): Your trusted partner in mining, transportation & logistics
 - Judul SEO (EN): PT Srikandi Batanghari Indonesia - Expedition, Truck Rental, and Barge Rental
 - Deskripsi SEO (EN): Expedition and transportation, truck and transport fleet rental, and barge rental and river transportation services.
 
