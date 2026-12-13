@@ -13,6 +13,9 @@
 #   200  /  /en/  /layanan  /en/layanan  /armada  /galeri  /kontak  /api/health
 #   404  /layanan/<draft-slug>  and  /en/layanan/<draft-slug>  (draft: invisible to the public)
 #   404  /layanan/<unknown slug>
+#   200  /sitemap.xml (Content-Type application/xml) and /robots.txt (Content-Type text/plain)
+#   /sitemap.xml lists the home page in both languages, never the draft slug, and is byte-for-byte
+#   the same with ?preview=1 (a sitemap never changes with preview)
 # Prints every failing URL with expected and actual status, and `ALL OK` only when every check
 # passes; exits non-zero otherwise. Talks to nothing but the given base URL (no redirects followed,
 # 10 s timeout per request). Needs curl.
@@ -64,6 +67,42 @@ done
 check 404 "/layanan/${draft_slug}"
 check 404 "/en/layanan/${draft_slug}"
 check 404 "/layanan/${unknown_slug}"
+
+# --- SEO files ---------------------------------------------------------------------------------
+check 200 /sitemap.xml
+check 200 /robots.txt
+
+# fetch <path>: body on stdout (empty on failure). Same limits as check().
+fetch() {
+  curl --silent --max-time 10 --max-redirs 0 "${base}$1" || true
+}
+# header_of <path> <header-name>: the header value (lower-cased), without the trailing CR.
+header_of() {
+  curl --silent --output /dev/null --dump-header - --max-time 10 --max-redirs 0 "${base}$1" \
+    | tr -d '\r' | awk -v h="$(printf '%s' "$2" | tr 'A-Z' 'a-z')" 'tolower($1) == h ":" { $1 = ""; print tolower(substr($0, 2)) }' || true
+}
+assert() { # assert <description> <condition-exit-code>
+  if [[ "$2" -eq 0 ]]; then
+    printf 'ok    %s\n' "$1"
+  else
+    printf 'FAIL  %s\n' "$1"
+    failures=$((failures + 1))
+  fi
+}
+
+sitemap="$(fetch /sitemap.xml)"
+case "$(header_of /sitemap.xml content-type)" in application/xml*) rc=0 ;; *) rc=1 ;; esac
+assert "/sitemap.xml Content-Type is application/xml" "$rc"
+case "$(header_of /robots.txt content-type)" in text/plain*) rc=0 ;; *) rc=1 ;; esac
+assert "/robots.txt Content-Type is text/plain" "$rc"
+# Absolute URLs come from APP_ORIGIN, which need not equal the host being probed (workers.dev),
+# so only the shape is checked here.
+{ grep -Eq '<loc>https?://[^/<]+/</loc>' <<<"$sitemap" && grep -Eq '<loc>https?://[^/<]+/en/</loc>' <<<"$sitemap"; } && rc=0 || rc=1
+assert "/sitemap.xml lists the home page in id and en" "$rc"
+[[ "$sitemap" != *"${draft_slug}"* ]] && rc=0 || rc=1
+assert "/sitemap.xml does not list the draft slug" "$rc"
+[[ "$(fetch '/sitemap.xml?preview=1')" == "$sitemap" && -n "$sitemap" ]] && rc=0 || rc=1
+assert "/sitemap.xml?preview=1 is identical to /sitemap.xml" "$rc"
 
 if [[ "$failures" -eq 0 ]]; then
   echo "ALL OK"
