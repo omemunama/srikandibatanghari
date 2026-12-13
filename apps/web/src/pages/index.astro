@@ -1,4 +1,8 @@
 ---
 import Home from "../views/Home.astro";
+
+// Data is read here, in the page itself, before Astro starts streaming: a D1 failure then
+// becomes the themed 500 page instead of a response that breaks off mid-stream.
+const home = await Astro.locals.service.getHome("id");
 ---
-<Home locale="id" />
+<Home locale="id" home={home} />

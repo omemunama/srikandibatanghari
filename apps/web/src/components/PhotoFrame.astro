@@ -1,0 +1,54 @@
+---
+import { env } from "cloudflare:workers";
+import type { MediaRef } from "@sbi/core";
+import { mediaUrl } from "@sbi/shared";
+
+/**
+ * Photo plate (direction.md 3.4): photo in a fixed-ratio frame, then an optional caption strip on
+ * a solid surface (never text on the photo). The frame never grows past the photo's natural width:
+ * the <img> width/height attributes carry the stored natural size (no layout shift) and CSS only
+ * ever caps it. No alt text or no media means no plate at all (rule 6).
+ */
+export type Preset = "lebar" | "panorama" | "standar" | "persegi" | "mungil";
+
+interface Props {
+  media: MediaRef | null | undefined;
+  alt: string | null | undefined;
+  preset: Preset;
+  category?: string | null;
+  caption?: string | null;
+  /** Above the fold: load eagerly. Everything else is lazy. */
+  eager?: boolean;
+  class?: string;
+  /** Opt into A3 (reveal) and A4 (parallax). */
+  motion?: boolean;
+}
+
+const { media, alt, preset, category, caption, eager = false, class: className, motion = true } = Astro.props;
+const altText = alt?.trim();
+const show = Boolean(media?.key && altText);
+const src = show ? mediaUrl(media!.key, env) : "";
+const hasStrip = Boolean(category?.trim() || caption?.trim());
+---
+{show && (
+  <figure class:list={["plat", `plat--${preset}`, className]} data-plat={motion ? "" : undefined}>
+    <div class="plat__bingkai" data-plat-bingkai>
+      <img
+        class="plat__img"
+        src={src}
+        alt={altText}
+        width={media!.width ?? undefined}
+        height={media!.height ?? undefined}
+        loading={eager ? "eager" : "lazy"}
+        decoding="async"
+        data-plat-img
+      />
+    </div>
+    {hasStrip && (
+      <figcaption class="plat__strip spec" data-plat-strip>
+        {category?.trim() && <span class="label-unit">{category}</span>}
+        {caption?.trim() && <span>{caption}</span>}
+      </figcaption>
+    )}
+  </figure>
+)}

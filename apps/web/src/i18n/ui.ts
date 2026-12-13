@@ -1,17 +1,123 @@
 import type { Locale } from '@sbi/shared'
 
-/** UI strings of the public site. Content (services, fleet, ...) comes from D1. */
+/**
+ * UI strings of the public site (headings, buttons, navigation). Content (services, fleet, ...)
+ * comes from D1. Headings follow docs/design/direction.md 5.1, in sentence case, and say nothing
+ * the data does not (no counts, no claims).
+ */
 export const ui = {
   id: {
-    'home.services': 'Layanan Kami',
+    'skip': 'Lewati ke konten',
+    'nav.label': 'Utama',
+    'nav.home': 'Beranda',
+    'nav.about': 'Tentang Kami',
+    'nav.services': 'Layanan',
+    'nav.fleet': 'Armada',
+    'nav.gallery': 'Galeri',
+    'nav.contact': 'Kontak',
+    'nav.menu': 'Menu',
+    'nav.close': 'Tutup menu',
+    'lang.label': 'Pilih bahasa',
+    'logo.home': 'PT Srikandi Batanghari Indonesia, ke beranda',
+    'cta.whatsapp': 'Hubungi via WhatsApp',
+    'cta.email': 'Kirim email',
+    'hero.areas': 'Melayani {areas}.',
+    'home.services': 'Layanan kami',
+    'home.services.intro': 'Pilih layanan untuk melihat rinciannya dan menghubungi kami langsung.',
+    'home.services.more': 'Selengkapnya',
+    'home.industries': 'Industri yang kami layani',
+    'home.fleet': 'Armada',
+    'home.fleet.all': 'Lihat seluruh armada',
+    'home.fleet.unit': 'unit',
+    'home.fleet.unit.one': 'unit',
+    'home.fleet.ask': 'Tanya ketersediaan via WhatsApp',
+    'home.fleet.message': 'Halo, saya ingin menanyakan ketersediaan {name}.',
+    'home.areas': 'Area layanan',
+    'home.clients': 'Klien kami',
+    'home.cta.title': 'Ceritakan kebutuhan angkutan Anda',
+    'home.cta.body': 'Hubungi kami lewat WhatsApp atau email.',
+    'area.city': 'Kota',
+    'area.port': 'Pelabuhan',
+    'fleet.dump_truck': 'Dump truck',
+    'fleet.excavator': 'Ekskavator',
+    'fleet.barge': 'Tongkang',
+    'fleet.tugboat': 'Kapal tunda',
+    'fleet.other': 'Lainnya',
+    'footer.pages': 'Halaman',
+    'footer.services': 'Layanan',
+    'footer.contact': 'Kontak',
+    'footer.social': 'Media sosial',
+    'footer.rights': 'Hak cipta dilindungi.',
+    'notfound.title': 'Halaman tidak ditemukan',
+    'notfound.body': 'Alamat ini tidak ada atau sudah dipindahkan. Lanjutkan dari beranda.',
+    'error.title': 'Halaman tidak bisa dimuat',
+    'error.body': 'Terjadi galat di server. Muat ulang halaman ini sebentar lagi, atau lanjutkan dari beranda.',
+    'back.home': 'Ke beranda',
   },
   en: {
-    'home.services': 'Our Services',
+    'skip': 'Skip to content',
+    'nav.label': 'Main',
+    'nav.home': 'Home',
+    'nav.about': 'About us',
+    'nav.services': 'Services',
+    'nav.fleet': 'Fleet',
+    'nav.gallery': 'Gallery',
+    'nav.contact': 'Contact',
+    'nav.menu': 'Menu',
+    'nav.close': 'Close menu',
+    'lang.label': 'Choose language',
+    'logo.home': 'PT Srikandi Batanghari Indonesia, go to home page',
+    'cta.whatsapp': 'Chat on WhatsApp',
+    'cta.email': 'Send an email',
+    'hero.areas': 'Serving {areas}.',
+    'home.services': 'Our services',
+    'home.services.intro': 'Choose a service to see the details and contact us directly.',
+    'home.services.more': 'Read more',
+    'home.industries': 'Industries we serve',
+    'home.fleet': 'Fleet',
+    'home.fleet.all': 'See the whole fleet',
+    'home.fleet.unit': 'units',
+    'home.fleet.unit.one': 'unit',
+    'home.fleet.ask': 'Ask about availability on WhatsApp',
+    'home.fleet.message': "Hello, I'd like to ask about the availability of the {name}.",
+    'home.areas': 'Service areas',
+    'home.clients': 'Our clients',
+    'home.cta.title': 'Tell us what you need to move',
+    'home.cta.body': 'Reach us on WhatsApp or by email.',
+    'area.city': 'City',
+    'area.port': 'Port',
+    'fleet.dump_truck': 'Dump truck',
+    'fleet.excavator': 'Excavator',
+    'fleet.barge': 'Barge',
+    'fleet.tugboat': 'Tugboat',
+    'fleet.other': 'Other',
+    'footer.pages': 'Pages',
+    'footer.services': 'Services',
+    'footer.contact': 'Contact',
+    'footer.social': 'Social media',
+    'footer.rights': 'All rights reserved.',
+    'notfound.title': 'Page not found',
+    'notfound.body': 'This address does not exist or has moved. Continue from the home page.',
+    'error.title': 'This page could not load',
+    'error.body': 'Something went wrong on the server. Reload this page in a moment, or continue from the home page.',
+    'back.home': 'Go to home page',
   },
 } as const satisfies Record<Locale, Record<string, string>>
 
 export type UiKey = keyof (typeof ui)['id']
 
-export function t(locale: Locale, key: UiKey): string {
-  return ui[locale][key]
+export function t(locale: Locale, key: UiKey, vars?: Record<string, string>): string {
+  let text: string = ui[locale][key]
+  if (vars) for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, v)
+  return text
 }
+
+/** Site sections in the header and footer, as locale-free paths (Task 17 builds the inner pages). */
+export const navItems = [
+  { key: 'nav.home', path: '/' },
+  { key: 'nav.about', path: '/tentang' },
+  { key: 'nav.services', path: '/layanan' },
+  { key: 'nav.fleet', path: '/armada' },
+  { key: 'nav.gallery', path: '/galeri' },
+  { key: 'nav.contact', path: '/kontak' },
+] as const satisfies readonly { key: UiKey; path: string }[]

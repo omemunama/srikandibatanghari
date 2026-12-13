@@ -1,0 +1,117 @@
+---
+import type { ServiceView, SettingsView } from "@sbi/core";
+import type { Locale } from "@sbi/shared";
+import { socialPlatforms } from "@sbi/shared";
+import { localePath } from "../i18n/hreflang";
+import { navItems, t } from "../i18n/ui";
+import { displayWhatsApp } from "../lib/contact-links";
+import { hasContent } from "../lib/visibility";
+import Icon from "./Icon.astro";
+import LanguageSwitcher from "./LanguageSwitcher.astro";
+
+/**
+ * Footer (direction.md 5.1 #8, surface "dalam") plus the fixed mobile contact bar (3.2). Every
+ * column is only rendered when it has data; services are listed however many there are.
+ */
+interface Props {
+  locale: Locale;
+  path: string;
+  settings: SettingsView | null;
+  services: ServiceView[];
+  whatsapp: string | null;
+  mailto: string | null;
+}
+
+const { locale, path, settings, services, whatsapp, mailto } = Astro.props;
+const companyName = settings?.companyName?.trim() || "PT Srikandi Batanghari Indonesia";
+const tagline = settings?.tagline?.trim();
+const phone = settings?.phone?.trim();
+const address = settings?.address?.trim();
+const email = mailto ? mailto.slice("mailto:".length) : null;
+const waText = whatsapp ? displayWhatsApp(settings?.whatsapp ?? null) : null;
+const serviceLinks = services.filter((s) => hasContent(s.title));
+const socialNames: Record<(typeof socialPlatforms)[number], string> = {
+  instagram: "Instagram",
+  facebook: "Facebook",
+  linkedin: "LinkedIn",
+  youtube: "YouTube",
+  tiktok: "TikTok",
+  x: "X",
+};
+const socials = socialPlatforms
+  .map((p) => ({ name: socialNames[p], href: settings?.socialLinks?.[p]?.trim() ?? "" }))
+  .filter((s) => /^https?:\/\//i.test(s.href));
+const hasContact = Boolean(whatsapp || mailto || phone || address);
+const year = new Date().getFullYear();
+---
+<footer class:list={["kaki permukaan-dalam", { "ada-bar-kontak": whatsapp || mailto }]} data-kaki>
+  <div class="kontainer">
+    <div class="kaki__kolom">
+      <div class="kaki__merek">
+        <a class="logo" href={localePath(locale, "/")} aria-label={t(locale, "logo.home")}>
+          <span class="logo__gambar" aria-hidden="true"></span>
+        </a>
+        {tagline && <p>{tagline}</p>}
+      </div>
+      <nav id="navigasi-kaki" aria-labelledby="kaki-halaman">
+        <h2 id="kaki-halaman">{t(locale, "footer.pages")}</h2>
+        <ul>
+          {navItems.map((item) => (
+            <li><a href={localePath(locale, item.path)}>{t(locale, item.key)}</a></li>
+          ))}
+        </ul>
+      </nav>
+      {hasContent(serviceLinks) && (
+        <div>
+          <h2>{t(locale, "footer.services")}</h2>
+          <ul>
+            {serviceLinks.map((s) => (
+              <li><a href={localePath(locale, `/layanan/${s.slug}`)}>{s.title}</a></li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {(hasContact || hasContent(socials)) && (
+        <div>
+          {hasContact && <h2>{t(locale, "footer.contact")}</h2>}
+          {hasContact && (
+            <ul>
+              {whatsapp && waText && <li><a href={whatsapp} rel="noopener" target="_blank">WhatsApp {waText}</a></li>}
+              {mailto && email && <li><a href={mailto}>{email}</a></li>}
+              {phone && <li><span>{phone}</span></li>}
+            </ul>
+          )}
+          {address && <address class="kaki__alamat">{address}</address>}
+          {hasContent(socials) && (
+            <ul aria-label={t(locale, "footer.social")}>
+              {socials.map((s) => (
+                <li><a href={s.href} rel="noopener me" target="_blank">{s.name}</a></li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+    <div class="kaki__bawah">
+      <p>&copy; {year} {companyName}. {t(locale, "footer.rights")}</p>
+      <LanguageSwitcher locale={locale} path={path} />
+    </div>
+  </div>
+</footer>
+
+{(whatsapp || mailto) && (
+  <div class="bar-kontak" data-bar-kontak>
+    {whatsapp && (
+      <a class="tombol tombol--kuning" href={whatsapp} rel="noopener" target="_blank">
+        <Icon name="chat" />
+        WhatsApp
+      </a>
+    )}
+    {mailto && (
+      <a class="tombol tombol--garis" href={mailto}>
+        <Icon name="mail" />
+        Email
+      </a>
+    )}
+  </div>
+)}

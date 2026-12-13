@@ -1,0 +1,37 @@
+---
+import type { Locale } from "@sbi/shared";
+import Nav from "../components/Nav.astro";
+import RiverRibbon from "../components/RiverRibbon.astro";
+import { localePath } from "../i18n/hreflang";
+import { t } from "../i18n/ui";
+import Base from "../layouts/Base.astro";
+
+/**
+ * Themed 404 and 500 (direction.md 5.7): brand surface, static ribbon, one sentence, a link home.
+ * Reads nothing from D1, so it still renders when the database is the problem. Astro's built-in
+ * 404 uses an inline <style>, which the public CSP blocks (docs/security-checklist.md 2.3).
+ */
+interface Props {
+  kind: "404" | "500";
+}
+
+const { kind } = Astro.props;
+const locale: Locale = Astro.url.pathname === "/en" || Astro.url.pathname.startsWith("/en/") ? "en" : "id";
+const title = t(locale, kind === "404" ? "notfound.title" : "error.title");
+const body = t(locale, kind === "404" ? "notfound.body" : "error.body");
+---
+<Base locale={locale} title={title} path="/" error>
+  <Nav locale={locale} path={Astro.url.pathname} langPath="/" whatsapp={null} mailto={null} />
+  <main id="isi" tabindex="-1">
+    <section class="galat permukaan-brand" aria-labelledby="galat-judul">
+      <RiverRibbon id="galat-pita" />
+      <div class="kontainer">
+        <div class="hero__isi">
+          <h1 id="galat-judul">{title}</h1>
+          <p class="lead">{body}</p>
+          <a class="tombol tombol--putih" href={localePath(locale, "/")}>{t(locale, "back.home")}</a>
+        </div>
+      </div>
+    </section>
+  </main>
+</Base>

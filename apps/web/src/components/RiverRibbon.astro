@@ -1,0 +1,36 @@
+---
+/**
+ * The "alur" river ribbon (direction.md 4 and 8.2 A1a). Inline SVG, decorative. Two paths share
+ * one route: the wide ribbon (#006A41) is drawn with the pathLength=1 dash technique, and the
+ * dotted white centre line is uncovered by a <mask> drawn the same way. Fully drawn by default;
+ * scripts/animations.ts animates it only on the first load and only without reduced motion.
+ */
+interface Props {
+  /** Unique per page: used for the mask id. */
+  id: string;
+  class?: string;
+  /** Marks the ribbon for the hero entrance (A1a) and its pre-paint hidden state. */
+  intro?: boolean;
+}
+
+const { id, class: className, intro = false } = Astro.props;
+const route = "M1560 40 C1330 70 1290 300 1060 330 S700 270 640 470 S860 720 560 800 S120 700 -140 880";
+const maskId = `${id}-topeng`;
+---
+<svg
+  class:list={["pita", className]}
+  viewBox="0 0 1440 900"
+  preserveAspectRatio="xMaxYMid slice"
+  aria-hidden="true"
+  focusable="false"
+  data-pita
+  data-intro={intro ? "" : undefined}
+>
+  <defs>
+    <mask id={maskId} maskUnits="userSpaceOnUse" x="-200" y="-100" width="1900" height="1100">
+      <path class="pita__topeng" d={route} pathLength="1" fill="none" stroke="#FFFFFF" stroke-width="40" stroke-linecap="round" />
+    </mask>
+  </defs>
+  <path class="pita__alur" d={route} pathLength="1" fill="none" stroke="#006A41" stroke-width="150" stroke-linecap="round" />
+  <path class="pita__titik" d={route} fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" mask={`url(#${maskId})`} />
+</svg>

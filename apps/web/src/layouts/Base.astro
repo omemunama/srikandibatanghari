@@ -1,7 +1,12 @@
 ---
 import type { Locale } from "@sbi/shared";
+import { ClientRouter } from "astro:transitions";
+import marcellusUrl from "@fontsource/marcellus/files/marcellus-latin-400-normal.woff2?url";
+import barlowUrl from "@fontsource/barlow/files/barlow-latin-400-normal.woff2?url";
 import { alternateLinks, localePath } from "../i18n/hreflang";
+import { t } from "../i18n/ui";
 import { appOrigin } from "../lib/app-origin";
+import "../styles/global.css";
 
 interface Props {
   locale: Locale;
@@ -9,24 +14,44 @@ interface Props {
   description?: string;
   /** Path of this page without the locale prefix, e.g. "/" or "/layanan/sewa-tongkang". */
   path: string;
+  /** Error pages are not canonical pages: no canonical or hreflang links. */
+  error?: boolean;
 }
 
-const { locale, title, description, path } = Astro.props;
+const { locale, title, description, path, error = false } = Astro.props;
 const origin = appOrigin();
 const alternates = alternateLinks(origin, path);
 const canonical = `${origin}${localePath(locale, path)}`;
+
+// Fonts: only the two faces above the fold are preloaded (~37 KB); the ?url imports resolve to
+// the same hashed files global.css uses.
+// View transitions: Astro 7.5 <ClientRouter />. Its script is a bundled module under /_astro/
+// and its route-announcer style lands in the external stylesheet, so the strict CSP holds (no
+// inline script or style; checked in the built HTML). fallback="swap" keeps client-side
+// navigation (and the curtain, A7) in browsers without the View Transition API; the browser
+// cross-fade itself is switched off in global.css. Avoid transition:* directives and client:*
+// islands on public pages: they would need inline code.
 ---
 <!doctype html>
 <html lang={locale}>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
-    <link rel="canonical" href={canonical} />
-    {alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
+    {!error && <link rel="canonical" href={canonical} />}
+    {!error && alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
+    <meta name="theme-color" content="#008352" />
+    <link rel="preload" as="font" type="font/woff2" href={marcellusUrl} crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href={barlowUrl} crossorigin />
+    <ClientRouter fallback="swap" />
   </head>
   <body>
+    <a class="lompat" href="#isi">{t(locale, "skip")}</a>
     <slot />
+    <div id="tirai" aria-hidden="true"></div>
+    <script>
+      import "../scripts/animations.ts";
+    </script>
   </body>
 </html>

@@ -1,0 +1,48 @@
+---
+import { env } from "cloudflare:workers";
+import type { ClientView } from "@sbi/core";
+import type { Locale } from "@sbi/shared";
+import { mediaUrl } from "@sbi/shared";
+import { t } from "../i18n/ui";
+import { hasContent } from "../lib/visibility";
+
+/**
+ * Clients (direction.md 5.1 #6): a static grid, 4 columns from 1024 px and 2 below, for any
+ * number of clients. A logo when there is one (alt = the client name), otherwise the name.
+ * Hidden clients are drafts and never reach this list. No carousel, no motion.
+ */
+interface Props {
+  locale: Locale;
+  clients: ClientView[];
+}
+
+const { locale, clients } = Astro.props;
+const items = clients.filter((c) => hasContent(c.name));
+---
+{hasContent(items) && (
+  <section class="bagian permukaan-kapur-2" aria-labelledby="klien-judul" data-alur>
+    <div class="rel" aria-hidden="true"><span class="rel__garis"></span><span class="rel__titik"></span></div>
+    <div class="kontainer">
+      <h2 id="klien-judul" class="judul-bagian">{t(locale, "home.clients")}</h2>
+      <ul class="klien__daftar">
+        {items.map((c) => (
+          <li>
+            {c.logo?.key ? (
+              <img
+                class="klien__logo"
+                src={mediaUrl(c.logo.key, env)}
+                alt={c.name}
+                width={c.logo.width ?? undefined}
+                height={c.logo.height ?? undefined}
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              c.name
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+)}

@@ -1,0 +1,74 @@
+---
+import type { Locale } from "@sbi/shared";
+import { t } from "../i18n/ui";
+import { hasContent } from "../lib/visibility";
+import Icon from "./Icon.astro";
+import PhotoFrame from "./PhotoFrame.astro";
+import RiverRibbon from "./RiverRibbon.astro";
+import type { MediaRef } from "@sbi/core";
+
+/**
+ * Hero (direction.md 4): full brand-green field, the river ribbon that draws itself, the tagline
+ * as a very large h1, one sentence built from the published service areas, and the two contact
+ * actions. No photo inside the hero. Below it, up to two photo plates bridge the hero edge; with
+ * no photo the bridge is not rendered and the hero stands alone.
+ */
+export type BridgePhoto = { media: MediaRef | null; alt: string | null; category: string | null; caption: string | null };
+
+interface Props {
+  locale: Locale;
+  title: string;
+  areas: string[];
+  whatsapp: string | null;
+  mailto: string | null;
+  bridge: BridgePhoto[];
+}
+
+const { locale, title, areas, whatsapp, mailto, bridge } = Astro.props;
+const areaSentence = hasContent(areas)
+  ? t(locale, "hero.areas", { areas: new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(areas) })
+  : "";
+// Over 60 characters steps down to t-h1 so the hero stays within about four lines (direction.md 2.2).
+const long = title.length > 60;
+const photos = bridge.filter((p) => p.media && p.alt?.trim()).slice(0, 2);
+const [first, second] = photos;
+---
+<section class:list={["hero permukaan-brand", { "hero--tanpa-foto": !first }]} aria-labelledby="hero-judul">
+  <RiverRibbon id="hero-pita" intro />
+  <div class="kontainer">
+    <div class="hero__isi">
+      <h1 id="hero-judul" class:list={["hero__judul", { "hero__judul--panjang": long }]} data-intro data-hero-judul>{title}</h1>
+      {areaSentence && <p class="hero__area lead" data-intro data-hero-ikut>{areaSentence}</p>}
+      {(whatsapp || mailto) && (
+        <div class="hero__aksi" data-intro data-hero-ikut>
+          {whatsapp && (
+            <a class="tombol tombol--putih" href={whatsapp} rel="noopener" target="_blank">
+              <Icon name="chat" />
+              {t(locale, "cta.whatsapp")}
+            </a>
+          )}
+          {mailto && (
+            <a class="tautan-email" href={mailto}>
+              <Icon name="mail" />
+              {t(locale, "cta.email")}
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+  </div>
+</section>
+{first && (
+  <div class="jembatan" data-intro data-jembatan>
+    <div class="kontainer jembatan__dalam">
+      {second && (
+        <div class="jembatan__kedua">
+          <PhotoFrame media={second.media} alt={second.alt} preset="standar" category={second.category} caption={second.caption} eager motion={false} />
+        </div>
+      )}
+      <div class="jembatan__utama">
+        <PhotoFrame media={first.media} alt={first.alt} preset="lebar" category={first.category} caption={first.caption} eager motion={false} />
+      </div>
+    </div>
+  </div>
+)}

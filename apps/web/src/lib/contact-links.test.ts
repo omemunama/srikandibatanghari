@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contactLinks } from './contact-links'
+import { contactLinks, displayWhatsApp, whatsappLink } from './contact-links'
 
 const settings = { whatsapp: '087872611698', email: 'srikandibatanghariindonesia@gmail.com' }
 
@@ -28,5 +28,31 @@ describe('contactLinks', () => {
       expect(contactLinks({ ...settings, email }, 'en').mailto).toBeNull()
     }
     expect(contactLinks(settings, 'en').mailto).toBe('mailto:srikandibatanghariindonesia@gmail.com')
+  })
+})
+
+describe('whatsappLink', () => {
+  it('builds a wa.me link with a custom message from a raw settings value', () => {
+    expect(whatsappLink('+62 878-7261-1698', 'Halo, saya ingin menanyakan ketersediaan Tongkang.')).toBe(
+      'https://wa.me/6287872611698?text=' + encodeURIComponent('Halo, saya ingin menanyakan ketersediaan Tongkang.'),
+    )
+  })
+
+  it('returns null for an unusable number', () => {
+    expect(whatsappLink(null, 'x')).toBeNull()
+    expect(whatsappLink('abc', 'x')).toBeNull()
+  })
+})
+
+describe('displayWhatsApp', () => {
+  it('shows an Indonesian number as +62 878-7261-1698', () => {
+    expect(displayWhatsApp('087872611698')).toBe('+62 878-7261-1698')
+    expect(displayWhatsApp('+62 878 7261 1698')).toBe('+62 878-7261-1698')
+  })
+
+  it('shows another country as + and digits, and nothing for an unusable value', () => {
+    expect(displayWhatsApp('+1 555 010 9999')).toBe('+15550109999')
+    expect(displayWhatsApp('abc')).toBeNull()
+    expect(displayWhatsApp(null)).toBeNull()
   })
 })

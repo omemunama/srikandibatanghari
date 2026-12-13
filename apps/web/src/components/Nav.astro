@@ -1,0 +1,93 @@
+---
+import type { Locale } from "@sbi/shared";
+import { localePath } from "../i18n/hreflang";
+import { navItems, t } from "../i18n/ui";
+import Icon from "./Icon.astro";
+import LanguageSwitcher from "./LanguageSwitcher.astro";
+
+/**
+ * Header (direction.md 3.1): logo, main navigation (from 1024 px), language switch (always), the
+ * WhatsApp button (from 1180 px; between 1024 and 1179 px the hero, closing band and footer carry
+ * it) and, below 1024 px, the menu control that opens a full-screen panel.
+ *
+ * Without JS the menu control is a plain link to the footer navigation, and the header is
+ * absolute (scrolls away). scripts/animations.ts turns it into a dialog-like panel with focus
+ * trap, Esc and inert background, and makes the header fixed with the scroll states (A8, A9).
+ */
+interface Props {
+  locale: Locale;
+  path: string;
+  whatsapp: string | null;
+  mailto: string | null;
+  /** Where the language switch points (defaults to `path`); error pages send it to the home page. */
+  langPath?: string;
+}
+
+const { locale, path, whatsapp, mailto, langPath = path } = Astro.props;
+const isCurrent = (p: string) => (p === "/" ? path === "/" : path === p || path.startsWith(`${p}/`));
+---
+<header class="kop" data-kop>
+  <div class="kontainer kop__dalam">
+    <a class="logo" href={localePath(locale, "/")} aria-label={t(locale, "logo.home")}>
+      <span class="logo__gambar" aria-hidden="true"></span>
+    </a>
+    <nav class="kop__nav" aria-label={t(locale, "nav.label")}>
+      <ul>
+        {navItems.map((item) => (
+          <li>
+            <a href={localePath(locale, item.path)} aria-current={isCurrent(item.path) ? "page" : undefined}>
+              {t(locale, item.key)}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+    <div class="kop__aksi">
+      <LanguageSwitcher locale={locale} path={langPath} />
+      {whatsapp && (
+        <a class="tombol tombol--putih kop__wa" href={whatsapp} rel="noopener" target="_blank">
+          <Icon name="chat" />
+          {t(locale, "cta.whatsapp")}
+        </a>
+      )}
+      <a class="kop__menu" href="#navigasi-kaki" aria-controls="menu-panel" data-menu-buka>
+        <Icon name="menu" />
+        <span>{t(locale, "nav.menu")}</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<div class="menu-panel" id="menu-panel" role="dialog" aria-modal="true" aria-label={t(locale, "nav.label")} hidden data-menu-panel>
+  <button type="button" class="kop__menu menu-panel__tutup" data-menu-tutup>
+    <Icon name="close" />
+    <span class="sr-only">{t(locale, "nav.close")}</span>
+  </button>
+  <nav aria-label={t(locale, "nav.label")}>
+    <ul>
+      {navItems.map((item) => (
+        <li data-menu-tautan>
+          <a href={localePath(locale, item.path)} aria-current={isCurrent(item.path) ? "page" : undefined}>
+            {t(locale, item.key)}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+  {(whatsapp || mailto) && (
+    <div class="menu-panel__aksi" data-menu-tautan>
+      {whatsapp && (
+        <a class="tombol tombol--kuning" href={whatsapp} rel="noopener" target="_blank">
+          <Icon name="chat" />
+          {t(locale, "cta.whatsapp")}
+        </a>
+      )}
+      {mailto && (
+        <a class="tombol tombol--garis" href={mailto}>
+          <Icon name="mail" />
+          {t(locale, "cta.email")}
+        </a>
+      )}
+    </div>
+  )}
+</div>

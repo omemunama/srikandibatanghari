@@ -1,0 +1,43 @@
+---
+import type { AreaView } from "@sbi/core";
+import type { Locale } from "@sbi/shared";
+import { t } from "../i18n/ui";
+import { hasContent } from "../lib/visibility";
+
+/**
+ * Service areas as the "alur" diagram (direction.md 5.1 #5): a list read as a list, with a
+ * decorative line and dot per item. Schematic, not a map: no distances or routes implied.
+ * Horizontal from 1024 px (wraps for any count), vertical below.
+ */
+interface Props {
+  locale: Locale;
+  areas: AreaView[];
+}
+
+const { locale, areas } = Astro.props;
+const items = areas.filter((a) => hasContent(a.name));
+const detail = (a: AreaView) => {
+  const kind = t(locale, a.kind === "port" ? "area.port" : "area.city");
+  return hasContent(a.province) ? `${a.province}, ${kind.toLowerCase()}` : kind;
+};
+---
+{hasContent(items) && (
+  <section class="bagian permukaan-kapur" aria-labelledby="area-judul" data-alur>
+    <div class="rel" aria-hidden="true"><span class="rel__garis"></span><span class="rel__titik"></span></div>
+    <div class="kontainer">
+      <h2 id="area-judul" class="judul-bagian">{t(locale, "home.areas")}</h2>
+      <ul class="alur" data-alur-diagram>
+        {items.map((a) => (
+          <li data-alur-item>
+            <span class="alur__ruas" aria-hidden="true" data-alur-ruas></span>
+            <span class="alur__titik" aria-hidden="true" data-alur-titik></span>
+            <div data-alur-teks>
+              <h3>{a.name}</h3>
+              <p class="spec">{detail(a)}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+)}
