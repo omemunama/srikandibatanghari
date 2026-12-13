@@ -145,9 +145,16 @@ Build `pnpm build`, lalu `wrangler dev -c apps/web/dist/server/wrangler.json --l
 
 Temuan: halaman 404 bawaan Astro (belum ada `404.astro`) memuat `<style>` inline, sehingga tampil tanpa gaya di bawah CSP. Aman, dan akan diganti halaman 404 bertema di Task 16 (lihat bagian 6). **Selesai di Task 16:** `404.astro` dan `500.astro` bertema (lihat 6.1).
 
-### 2.4 `astro dev` tidak memakai header ini
+### 2.4 `astro dev` memakai header ini, dengan pelonggaran khusus dev
 
-`astro dev` tidak melewati `src/worker.ts`, jadi tidak ada CSP di sana. Uji CSP selalu lewat build + `wrangler dev`.
+Pernyataan lama ("`astro dev` tidak melewati `src/worker.ts`") **salah** untuk Astro 7 + `@astrojs/cloudflare` 14: adapter menjalankan dev server lewat `@cloudflare/vite-plugin`, yang memuat `main` dari `wrangler.jsonc` (`src/worker.ts`) di workerd. Jadi `routeRequest` dan `withSecurityHeaders` berlaku juga di `pnpm dev`. Akibatnya CSP produksi memblokir `<style data-vite-dev-id>`, skrip inline, dan HMR milik Vite (halaman tanpa gaya, puluhan galat konsol).
+
+Perbaikan (Task 24), tanpa menyentuh produksi:
+
+- `src/security-headers-dev.ts` (`relaxCspForDev`) menurunkan kebijakan dev dari kebijakan ketat: `'unsafe-inline'` ditambahkan ke `script-src` dan `style-src`, `ws://localhost:*` dan `ws://127.0.0.1:*` ke `connect-src`, `upgrade-insecure-requests` dibuang. Tidak ada `unsafe-eval`, tidak ada `ws:` telanjang. `src/dev-env.ts` mengisi `APP_ORIGIN` dari request loopback bila kosong (agar `/api/dev-media` menyajikan foto tanpa `.dev.vars`).
+- `src/worker.ts` memasangnya hanya di bawah `import.meta.env.DEV`, yang diganti `false` saat build; bundler membuang kedua modul. `buildCsp` dan `withSecurityHeaders` tidak berubah perilaku tanpa hook `transformCsp`. Tes menjaga kebijakan ketat (`security-headers.test.ts`, `router.test.ts`: tanpa hook, `script-src`/`style-src` persis `'self'`, `'unsafe-inline'` hanya `style-src-elem` admin).
+- Verifikasi build: `pnpm build` lalu `grep -rn "ws://localhost\|relaxCspForDev\|withDevDefaults" apps/web/dist` harus kosong.
+- Uji CSP yang sebenarnya tetap lewat build: `pnpm preview:local` (lihat `docs/local-development.md`).
 
 ### 2.5 Fitur CSP bawaan Astro
 
