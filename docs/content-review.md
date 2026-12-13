@@ -30,7 +30,7 @@ Sebelas nama klien masuk sebagai **disembunyikan** (draf). Sebelum ditampilkan, 
 - **Tentang Kami, visi, dan misi** adalah teks dari pemilik sendiri (12-13 Des 2026), dipakai persis seperti yang diberikan. **Teks English-nya juga dari pemilik sendiri (versi final, 13 Des 2026)**, dipakai persis; semboyan "Your Trusted Partner in Mining, Transportation & Logistics" tidak diubah. Misi disimpan satu poin per baris dan tampil sebagai daftar di situs.
 - **Armada:** kolom spesifikasi dikosongkan karena pemilik hanya memberi model dan jumlah. Hanya dump truck LGMG MT50 (4 unit) dan tongkang (1 unit) yang ditampilkan, sesuai keputusan pemilik. Ekskavator Zoomlion dan kapal tunda milik perusahaan sengaja tidak dimasukkan sebagai item armada; keduanya muncul di foto Galeri saja. Tulisan "TIANA BS 01" di foto tongkang tidak dipakai sebagai nama karena belum dikonfirmasi.
 - **Foto 6** (dump truck sedang dimuat) tampilannya mirip foto brosur pabrikan. Pemilik menyatakan unit itu milik perusahaan; mohon pastikan sekali lagi sebelum dipajang di Galeri.
-- **Di situs produksi belum ada foto sama sekali** sampai diunggah lewat admin (pemilih foto di Galeri, Armada, dan Layanan). Foto yang ada di folder `assets/` hanya dipakai pada database lokal pengembang.
+- **Di situs produksi belum ada foto** sampai skrip `db:seed:media:remote` dijalankan (docs/launch-checklist.md langkah 6) atau foto diunggah lewat admin (pemilih foto di Galeri, Armada, dan Layanan). Foto yang ada di folder `assets/` hanya dipakai pada database lokal pengembang.
 - **Foto asli beresolusi rendah** (terlebar 1265 px). Foto dapat diganti kapan saja lewat menu Galeri dan Armada.
 
 ### 1.4 Redaksi yang sengaja dibuat netral

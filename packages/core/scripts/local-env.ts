@@ -34,10 +34,10 @@ const types: Record<string, string> = { '.jpeg': 'image/jpeg', '.jpg': 'image/jp
  * foto1..foto8 and logo from `.local-assets/` (made by `bash scripts/prepare-assets.sh`).
  * The file name without extension is the asset name the content seed uses.
  */
-export async function readStagedAssets(): Promise<AssetFile[]> {
+export async function readStagedAssets(dir: string = stagingDir): Promise<AssetFile[]> {
   let names: string[]
   try {
-    names = (await readdir(stagingDir)).sort()
+    names = (await readdir(dir)).sort()
   } catch {
     return []
   }
@@ -48,7 +48,7 @@ export async function readStagedAssets(): Promise<AssetFile[]> {
     files.push({
       name: path.basename(file, path.extname(file)),
       type: types[ext]!,
-      bytes: new Uint8Array(await readFile(path.join(stagingDir, file))),
+      bytes: new Uint8Array(await readFile(path.join(dir, file))),
     })
   }
   return files

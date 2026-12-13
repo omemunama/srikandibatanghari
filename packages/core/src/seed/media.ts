@@ -40,32 +40,61 @@ async function stableUuid(name: string, bytes: Uint8Array): Promise<string> {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
 }
 
+/** A staged file after the admin-upload checks: its content-derived key and sniffed type and size. */
+export type PreparedAsset = {
+  name: string
+  key: string
+  mime: string
+  size: number
+  width: number | null
+  height: number | null
+  bytes: Uint8Array
+}
+
+/**
+ * Validate one file with the admin upload rules and derive its object key. Shared by the local
+ * and the remote seed, so both always produce the same key for the same file. Throws on a file
+ * that would not pass the admin upload checks.
+ */
+export async function prepareAsset(file: AssetFile): Promise<PreparedAsset> {
+  const head = file.bytes.subarray(0, HEAD_BYTES)
+  const check = validateUpload({ type: file.type, size: file.bytes.byteLength, head })
+  if (!check.ok) throw new Error(`seed media "${file.name}" rejected: ${check.reason}`)
+
+  const key = `media/${KEY_YEAR}/${await stableUuid(file.name, file.bytes)}.${extForMime(check.mime)}`
+  if (!isMediaKey(key)) throw new Error(`seed media "${file.name}": derived key is not a media key: ${key}`)
+  const dims = imageSize(head)
+  return {
+    name: file.name,
+    key,
+    mime: check.mime,
+    size: file.bytes.byteLength,
+    width: dims?.width ?? null,
+    height: dims?.height ?? null,
+    bytes: file.bytes,
+  }
+}
+
+/** The cache policy the seed puts on every object (the admin upload route sets the same). */
+export const MEDIA_CACHE_CONTROL = CACHE_CONTROL
+
 /** Returns `{ name: media.id }` for every file. Throws on a file that would not pass the admin upload checks. */
 export async function seedLocalMedia(db: Db, r2: R2Like, files: readonly AssetFile[]): Promise<Record<string, number>> {
   const media = createMediaService(db)
   const ids: Record<string, number> = {}
   for (const file of files) {
-    const head = file.bytes.subarray(0, HEAD_BYTES)
-    const check = validateUpload({ type: file.type, size: file.bytes.byteLength, head })
-    if (!check.ok) throw new Error(`seed media "${file.name}" rejected: ${check.reason}`)
-
-    const key = `media/${KEY_YEAR}/${await stableUuid(file.name, file.bytes)}.${extForMime(check.mime)}`
-    if (!isMediaKey(key)) throw new Error(`seed media "${file.name}": derived key is not a media key: ${key}`)
+    const { key, mime, size, width, height } = await prepareAsset(file)
 
     // Always (re)write the object: the bucket may have been wiped while the row survived.
     await r2.put(key, file.bytes, {
-      httpMetadata: { contentType: check.mime, contentDisposition: 'inline', cacheControl: CACHE_CONTROL },
+      httpMetadata: { contentType: mime, contentDisposition: 'inline', cacheControl: CACHE_CONTROL },
     })
     const existing = await media.getByKey(key)
     if (existing) {
       ids[file.name] = existing.id
       continue
     }
-    const dims = imageSize(head)
-    const row = await media.create(
-      { key, mime: check.mime, size: file.bytes.byteLength, width: dims?.width ?? null, height: dims?.height ?? null },
-      MEDIA_SEED_ACTOR,
-    )
+    const row = await media.create({ key, mime, size, width, height }, MEDIA_SEED_ACTOR)
     ids[file.name] = row.id
   }
   return ids
