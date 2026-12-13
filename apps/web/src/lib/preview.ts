@@ -35,19 +35,37 @@ export async function isPreviewRequest(req: Request, env: PreviewEnv): Promise<b
   }
 }
 
+/**
+ * Published-only content service, for responses that must never depend on who asks: the sitemap
+ * and robots.txt. No session, no `?preview`. This is the one place besides `getPublicService`
+ * that builds a service; pages use `Astro.locals.service`.
+ */
+export function getPublishedService(env: Pick<PreviewEnv, "DB">): PublicService {
+  return createPublicService(getDb(env.DB), { includeDrafts: false });
+}
+
 /** Public content service; drafts are included only in verified preview mode. */
 export async function getPublicService(
   req: Request,
   env: PreviewEnv,
 ): Promise<{ service: PublicService; preview: boolean }> {
   const preview = await isPreviewRequest(req, env);
-  return { service: createPublicService(getDb(env.DB), { includeDrafts: preview }), preview };
+  return { service: preview ? createPublicService(getDb(env.DB), { includeDrafts: true }) : getPublishedService(env), preview };
 }
 
 /** Preview output is for one admin: no shared or browser caching, no indexing. */
 export function applyPreviewHeaders(headers: Headers): void {
   headers.set("Cache-Control", "private, no-store");
   headers.set("X-Robots-Tag", "noindex");
+}
+
+/**
+ * Files that crawlers read and that are the same for everyone: /sitemap.xml and /robots.txt
+ * (a trailing slash is tolerated, as Astro routes it to the same endpoint).
+ */
+export function isSeoFilePath(pathname: string): boolean {
+  const p = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return p === "/sitemap.xml" || p === "/robots.txt";
 }
 
 /** What the middleware puts on `Astro.locals` for every public page. */
@@ -66,6 +84,12 @@ export async function handlePublicRequest(
   env: PreviewEnv,
   next: () => Promise<Response>,
 ): Promise<Response> {
+  if (isSeoFilePath(new URL(context.request.url).pathname)) {
+    // Never preview: no session lookup, no preview headers, a published-only service.
+    context.locals.service = getPublishedService(env);
+    context.locals.preview = false;
+    return next();
+  }
   const { service, preview } = await getPublicService(context.request, env);
   context.locals.service = service;
   context.locals.preview = preview;

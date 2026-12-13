@@ -7,6 +7,7 @@ import {
   applyPreviewHeaders,
   handlePublicRequest,
   getPublicService,
+  getPublishedService,
   isPreviewRequest,
   notFoundResponse,
   type PublicLocals,
@@ -183,6 +184,30 @@ describe("handlePublicRequest", () => {
     const res = await handlePublicRequest(context, testEnv(), async () => original);
     expect(context.locals.preview).toBe(false);
     expect(res).toBe(original);
+  });
+});
+
+describe("sitemap and robots bypass preview", () => {
+  it("getPublishedService never includes drafts", async () => {
+    const service = getPublishedService(testEnv());
+    expect((await service.listServices("id")).map((s) => s.slug)).toEqual(["terbit"]);
+  });
+
+  it.each(["/sitemap.xml", "/robots.txt", "/sitemap.xml/"])("%s: no session lookup, public service, no preview headers", async (path) => {
+    const cookie = await adminCookie();
+    const context = { request: req(`${path}?preview=1`, cookie), locals: {} as Partial<PublicLocals> };
+    const original = new Response("file");
+    const res = await handlePublicRequest(context, testEnv(), async () => original);
+    expect(context.locals.preview).toBe(false);
+    expect((await context.locals.service!.listServices("id")).map((s) => s.slug)).toEqual(["terbit"]);
+    expect(res).toBe(original);
+    expect(res.headers.has("X-Robots-Tag")).toBe(false);
+  });
+
+  it("other paths still honour preview", async () => {
+    const context = { request: req("/sitemap.xml.html?preview=1", await adminCookie()), locals: {} as Partial<PublicLocals> };
+    await handlePublicRequest(context, testEnv(), async () => new Response("x"));
+    expect(context.locals.preview).toBe(true);
   });
 });
 
