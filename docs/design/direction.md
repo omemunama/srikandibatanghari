@@ -1,4 +1,4 @@
-Status: DRAFT — menunggu persetujuan pemilik
+Status: DISETUJUI pemilik pada 2026-12-13 (dengan keputusan di bagian 13)
 
 # Arah Desain: PT Srikandi Batanghari Indonesia
 
@@ -538,3 +538,19 @@ Nama berkas boleh disesuaikan dengan struktur `apps/web/src/` di rencana:
 - Field spesifikasi Armada berupa teks bebas; admin perlu petunjuk singkat: satu baris per spesifikasi, bentuk "Label: nilai" bila ingin tampil sebagai tabel.
 - Logo perlu diekspor sebagai SVG satu warna (`fill: currentColor`) agar bisa putih di latar hijau.
 - Gambar OG default sebaiknya kartu 1200x630 berlatar hijau brand dengan logo putih, bukan foto yang diperbesar.
+
+
+## 13. Keputusan pemilik (2026-12-13)
+
+Pemilik menyetujui arah ini dengan keputusan berikut. Bila ada konflik dengan bagian lain dokumen ini, bagian 13 yang berlaku.
+
+1. Arah visual (hero hijau brand penuh, pita sungai, judul besar, tanpa foto di dalam hero; foto hanya di bingkai sedang): **disetujui**.
+2. Aksen kuning (hemat, hanya di latar gelap dan label unit): **disetujui**.
+3. Tagline: ditulis huruf besar-kecil, "Your trusted partner in mining, transportation & logistics". Tagline Indonesia: "Mitra tepercaya Anda dalam pertambangan, transportasi, dan logistik". **Disetujui.** Catatan: data Pengaturan Perusahaan di seed memakai tagline kapital semua dari pemilik; tampilan hero memakai versi huruf besar-kecil di atas lewat teks tampilan, dan seed Pengaturan diperbarui agar konsisten.
+4. Foto: `foto6` tidak dijadikan foto sorotan. **Disetujui.**
+5. Klien: semua klien mengizinkan nama atau logonya tampil; ejaan "PT MAF Muhammad Alif Al Paqih" dan "Difan Agro Perkasa" sudah benar.
+6. Tanpa mode gelap perangkat: **disetujui**.
+7. Saklar bahasa selalu terlihat di header, tanpa pengalihan otomatis: **disetujui**.
+8. **Smooth scroll (Lenis): DIPAKAI** (mengubah bagian 8 dan 12 butir 8). Syarat implementasi: tidak berjalan bila `prefers-reduced-motion: reduce`; di layar sentuh tetap memakai scroll bawaan (jangan aktifkan `syncTouch`); terintegrasi dengan ScrollTrigger (`lenis.on('scroll', ScrollTrigger.update)` dan ticker GSAP), tautan jangkar dan fokus keyboard tetap bekerja, dan anggaran performa bagian 11 tetap dipenuhi (ukuran Lenis dihitung).
+9. **Tirai pindah halaman: total waktu tambahan sekitar 0,5 detik** (bukan 0,9 detik). Masuk sekitar 220 ms, keluar sekitar 280 ms; semua aturan pengecualian A7 tetap.
+10. Teks "Tentang Kami" dan deskripsi layanan: pemilik akan menulis teks aslinya; seed tetap satu kalimat per item.
