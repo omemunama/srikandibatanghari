@@ -33,7 +33,7 @@ const year = about.foundedYear;
 const photoAlt = data.settings?.companyName?.trim() || about.title?.trim() || t(locale, "page.about");
 const hasPhoto = Boolean(about.photo?.key);
 ---
-<Page locale={locale} title={about.title?.trim() || t(locale, "page.about")} metaTitle={about.metaTitle} description={about.metaDescription} path="/tentang" shell={data}>
+<Page locale={locale} title={about.title?.trim() || t(locale, "page.about")} metaTitle={about.metaTitle} description={about.metaDescription} image={about.photo} path="/tentang" shell={data}>
   <PageBand title={about.title?.trim() || t(locale, "page.about")} />
 
   {body && (

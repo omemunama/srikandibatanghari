@@ -204,6 +204,11 @@ describe("organizationJsonLd", () => {
     expect(ld.logo).toBe(`${ORIGIN}/brand/logo.png`);
   });
 
+  it("makes a root-relative logo URL absolute", () => {
+    const ld = organizationJsonLd(settings, ORIGIN, { logoUrl: "/api/dev-media/media/2026/logo.png" }) as Record<string, unknown>;
+    expect(ld.logo).toBe(`${ORIGIN}/api/dev-media/media/2026/logo.png`);
+  });
+
   it("takes contact from Settings through the whatsapp and mailto helpers, and only valid values", () => {
     const ld = organizationJsonLd(settings, ORIGIN, { logoUrl: `${ORIGIN}/brand/logo.png` }) as Record<string, any>;
     expect(ld.email).toBe("info@srikandibatanghari.co.id");

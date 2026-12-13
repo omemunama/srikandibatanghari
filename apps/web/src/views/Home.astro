@@ -1,6 +1,7 @@
 ---
+import { env } from "cloudflare:workers";
 import type { HomeData } from "@sbi/core";
-import type { Locale } from "@sbi/shared";
+import { mediaUrl, type Locale } from "@sbi/shared";
 import AreasSection from "../components/AreasSection.astro";
 import ClientsSection from "../components/ClientsSection.astro";
 import CtaSection from "../components/CtaSection.astro";
@@ -12,8 +13,10 @@ import Nav from "../components/Nav.astro";
 import ServicesSection from "../components/ServicesSection.astro";
 import { t, type UiKey } from "../i18n/ui";
 import Base from "../layouts/Base.astro";
+import { appOrigin } from "../lib/app-origin";
 import { contactLinks } from "../lib/contact-links";
 import { navPresence } from "../lib/nav";
+import { organizationJsonLd } from "../lib/seo";
 
 interface Props {
   locale: Locale;
@@ -39,12 +42,20 @@ const bridge: BridgePhoto[] = home.fleet
   });
 const path = "/";
 const presence = navPresence(home, links);
+// Organization structured data (Settings only; nothing invented). The logo is the Settings logo,
+// else the brand logo shipped with the site.
+const origin = appOrigin();
+const jsonLd = organizationJsonLd(settings, origin, {
+  logoUrl: settings?.logo?.key ? mediaUrl(settings.logo.key, env) : `${origin}/brand/logo.png`,
+  areas: home.areas.map((a) => a.name),
+});
 ---
 <Base
   locale={locale}
   title={settings?.seoTitle?.trim() || companyName}
-  description={settings?.seoDescription?.trim() || tagline || undefined}
   path={path}
+  settings={settings}
+  jsonLd={jsonLd}
 >
   <Nav locale={locale} path={path} whatsapp={links.whatsapp} mailto={links.mailto} presence={presence} />
   <main id="isi" tabindex="-1">

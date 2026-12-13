@@ -1,5 +1,5 @@
 ---
-import type { PageShell } from "@sbi/core";
+import type { MediaRef, PageShell } from "@sbi/core";
 import type { Locale } from "@sbi/shared";
 import CtaSection from "../components/CtaSection.astro";
 import Footer from "../components/Footer.astro";
@@ -18,6 +18,8 @@ interface Props {
   title: string;
   metaTitle?: string | null;
   description?: string | null;
+  /** Primary photo of the page, for og:image. */
+  image?: MediaRef | null;
   /** Locale-free path, e.g. "/armada" or "/layanan/sewa-tongkang" (hreflang and language switch). */
   path: string;
   shell: PageShell;
@@ -25,15 +27,14 @@ interface Props {
   contactBar?: boolean;
 }
 
-const { locale, title, metaTitle, description, path, shell, closingBand = true, contactBar = true } = Astro.props;
+const { locale, title, metaTitle, description, image, path, shell, closingBand = true, contactBar = true } = Astro.props;
 const settings = shell.settings;
 const companyName = settings?.companyName?.trim() || "PT Srikandi Batanghari Indonesia";
 const links = contactLinks({ whatsapp: settings?.whatsapp ?? null, email: settings?.email ?? null }, locale);
 const presence = navPresence(shell, links);
 const pageTitle = metaTitle?.trim() || `${title} | ${companyName}`;
-const pageDescription = description?.trim() || settings?.seoDescription?.trim() || settings?.tagline?.trim() || undefined;
 ---
-<Base locale={locale} title={pageTitle} description={pageDescription} path={path}>
+<Base locale={locale} title={pageTitle} description={description} path={path} settings={settings} image={image}>
   <Nav locale={locale} path={path} whatsapp={links.whatsapp} mailto={links.mailto} presence={presence} />
   <main id="isi" tabindex="-1">
     <slot />

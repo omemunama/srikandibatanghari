@@ -1,27 +1,30 @@
 ---
+import type { MediaRef, SettingsView } from "@sbi/core";
 import type { Locale } from "@sbi/shared";
 import { ClientRouter } from "astro:transitions";
 import marcellusUrl from "@fontsource/marcellus/files/marcellus-latin-400-normal.woff2?url";
 import barlowUrl from "@fontsource/barlow/files/barlow-latin-400-normal.woff2?url";
-import { alternateLinks, localePath } from "../i18n/hreflang";
+import Seo from "../components/Seo.astro";
 import { t } from "../i18n/ui";
-import { appOrigin } from "../lib/app-origin";
 import "../styles/global.css";
 
 interface Props {
   locale: Locale;
   title: string;
-  description?: string;
+  description?: string | null;
   /** Path of this page without the locale prefix, e.g. "/" or "/layanan/sewa-tongkang". */
   path: string;
+  /** Company Settings: SEO defaults for title, description and og:image (components/Seo.astro). */
+  settings?: SettingsView | null;
+  /** Primary photo of the page, for og:image. */
+  image?: MediaRef | null;
+  /** Structured data (JSON-LD) for this page. */
+  jsonLd?: object | null;
   /** Error pages are not canonical pages: no canonical or hreflang links. */
   error?: boolean;
 }
 
-const { locale, title, description, path, error = false } = Astro.props;
-const origin = appOrigin();
-const alternates = alternateLinks(origin, path);
-const canonical = `${origin}${localePath(locale, path)}`;
+const { locale, title, description, path, settings, image, jsonLd, error = false } = Astro.props;
 
 // Fonts: only the two faces above the fold are preloaded (~37 KB); the ?url imports resolve to
 // the same hashed files global.css uses.
@@ -37,10 +40,7 @@ const canonical = `${origin}${localePath(locale, path)}`;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>{title}</title>
-    {description && <meta name="description" content={description} />}
-    {!error && <link rel="canonical" href={canonical} />}
-    {!error && alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
+    <Seo locale={locale} title={title} description={description} path={path} settings={settings} image={image} jsonLd={jsonLd} error={error} />
     <meta name="theme-color" content="#008352" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" as="font" type="font/woff2" href={marcellusUrl} crossorigin />

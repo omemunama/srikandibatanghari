@@ -1,0 +1,62 @@
+---
+import { env } from "cloudflare:workers";
+import type { MediaRef, SettingsView } from "@sbi/core";
+import { mediaUrl, type Locale } from "@sbi/shared";
+import { appOrigin } from "../lib/app-origin";
+import { buildMeta, DEFAULT_COMPANY_NAME, jsonLdScript } from "../lib/seo";
+
+/**
+ * Everything SEO in <head>: title, description, canonical, hreflang, Open Graph and the JSON-LD
+ * block. Page values fall back to Company Settings, and og:image to the page photo, then the
+ * Settings default image, then /og-default.png (lib/seo.ts).
+ *
+ * Verified admin previews (`?preview=1`) are private drafts: they get only title, description
+ * and noindex, so no canonical, hreflang, Open Graph image or structured data can point at a
+ * draft. (The middleware already sends `X-Robots-Tag: noindex` and `Cache-Control: no-store`.)
+ *
+ * JSON-LD is a data block, not a script: the browser never executes `application/ld+json`, and
+ * the CSP `script-src` only governs script that would run, so `script-src 'self'` allows it
+ * without `unsafe-inline` or a hash. The text is JSON.stringify output with `<` escaped.
+ */
+interface Props {
+  locale: Locale;
+  title?: string | null;
+  description?: string | null;
+  /** Path without the locale prefix, e.g. "/" or "/layanan/sewa-tongkang". */
+  path: string;
+  settings?: SettingsView | null;
+  /** Primary photo of this page, for og:image. */
+  image?: MediaRef | null;
+  /** Structured data to embed, e.g. organizationJsonLd(...). */
+  jsonLd?: object | null;
+  /** Error pages: no canonical, hreflang, Open Graph or structured data. */
+  error?: boolean;
+}
+
+const { locale, title, description, path, settings, image, jsonLd, error = false } = Astro.props;
+const preview = Astro.locals.preview === true;
+const origin = appOrigin();
+const imageUrl = (m: MediaRef | null | undefined) => (m?.key ? mediaUrl(m.key, env) : null);
+const meta = buildMeta({
+  title,
+  description,
+  ogImage: imageUrl(image),
+  path,
+  locale,
+  origin,
+  siteName: settings?.companyName?.trim() || DEFAULT_COMPANY_NAME,
+  fallback: {
+    title: settings?.seoTitle?.trim() || settings?.companyName?.trim() || DEFAULT_COMPANY_NAME,
+    description: settings?.seoDescription?.trim() || settings?.tagline?.trim(),
+    ogImage: imageUrl(settings?.og),
+  },
+});
+const full = !error && !preview;
+---
+<title>{meta.title}</title>
+{meta.description && <meta name="description" content={meta.description} />}
+{preview && <meta name="robots" content="noindex" />}
+{full && <link rel="canonical" href={meta.canonical} />}
+{full && meta.alternates.map((alt) => <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />)}
+{full && Object.entries(meta.og).map(([property, content]) => <meta property={property} content={content} />)}
+{full && jsonLd && <script is:inline type="application/ld+json" set:html={jsonLdScript(jsonLd)} />}

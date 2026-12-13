@@ -40,7 +40,7 @@ const crumbs = [
   { label: t(locale, "nav.services"), href: href("/layanan") },
 ];
 ---
-<Page locale={locale} title={title} metaTitle={s.metaTitle} description={s.metaDescription || s.summary} path={`/layanan/${s.slug}`} shell={data}>
+<Page locale={locale} title={title} metaTitle={s.metaTitle} description={s.metaDescription || s.summary} image={s.photo} path={`/layanan/${s.slug}`} shell={data}>
   <PageBand title={title} lead={s.summary} breadcrumb={crumbs} breadcrumbLabel={t(locale, "nav.breadcrumb")} overlap={hasPhoto} />
   {hasPhoto && (
     <div class="detail__foto">

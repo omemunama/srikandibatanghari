@@ -140,7 +140,7 @@ export function buildRobots(host: string, origin: string): string {
 }
 
 export type OrganizationExtras = {
-  /** Absolute URL of the logo. Omitted from the data when not given. */
+  /** Logo URL; a root-relative one (local dev media) is made absolute. Omitted when not given. */
   logoUrl?: string | null;
   /** Names of the published service areas. */
   areas?: readonly string[];
@@ -170,7 +170,7 @@ export function organizationJsonLd(s: SettingsView | null, origin: string, extra
     "@type": "Organization",
     name: trimmed(s?.companyName) || DEFAULT_COMPANY_NAME,
     url: `${base}/`,
-    logo: trimmed(extra.logoUrl),
+    logo: trimmed(extra.logoUrl) && absoluteUrl(base, trimmed(extra.logoUrl)),
     description: trimmed(s?.seoDescription),
     slogan: trimmed(s?.tagline),
     email: mail,
@@ -185,7 +185,7 @@ export function organizationJsonLd(s: SettingsView | null, origin: string, extra
 }
 
 /**
- * Body of `<script type="application/ld+json">`. `<` becomes the escape `\\u003c`, so no string in the data
+ * Body of `<script type="application/ld+json">`. `<` becomes the escape `\u003c`, so no string in the data
  * can end the element or open a comment; the result is still the same JSON.
  */
 export function jsonLdScript(data: unknown): string {
