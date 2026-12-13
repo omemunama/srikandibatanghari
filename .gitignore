@@ -10,3 +10,7 @@ dist
 apps/web/public/admin
 
 .local-assets
+
+# Task 6 POC overlay: holds real Cloudflare ids
+apps/web/wrangler.poc.jsonc
+wrangler.poc.jsonc
