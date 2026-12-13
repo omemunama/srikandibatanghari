@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import gitignore from "../../../.gitignore?raw";
 import { buildCsp, mediaOriginFromUrl, withSecurityHeaders } from "./security-headers";
+import { relaxCspForDev } from "./security-headers-dev";
 
 const MEDIA = "https://media.example.com";
 
@@ -227,5 +228,82 @@ describe("repository hygiene", () => {
     expect(lines).toContain(".dev.vars.*");
     expect(lines).toContain("!.dev.vars.example");
     expect(lines.indexOf("!.dev.vars.example")).toBeGreaterThan(lines.indexOf(".dev.vars.*"));
+  });
+});
+
+describe("production CSP invariant (Task 24: dev relaxation must never leak into the strict policy)", () => {
+  // Every combination a deployment can produce: both surfaces, https or http (wrangler dev),
+  // with and without a media origin, and a hostile one.
+  const combos = (["public", "admin"] as const).flatMap((surface) =>
+    [true, false].flatMap((secure) =>
+      [MEDIA, "", "https://x.com; script-src *"].map((mediaOrigin) => ({ surface, secure, mediaOrigin })),
+    ),
+  );
+
+  it("never contains unsafe-eval, ws:/wss: or a wildcard, whatever the options", () => {
+    for (const o of combos) {
+      const raw = buildCsp(o);
+      expect(raw, JSON.stringify(o)).not.toContain("unsafe-eval");
+      expect(raw, JSON.stringify(o)).not.toMatch(/\bwss?:/);
+      expect(raw, JSON.stringify(o)).not.toMatch(/\*/);
+    }
+  });
+
+  it("script-src and style-src are exactly 'self' on both surfaces; 'unsafe-inline' exists only as the admin style-src-elem", () => {
+    for (const o of combos) {
+      const policy = parseCsp(buildCsp(o));
+      expect(policy.get("script-src"), JSON.stringify(o)).toEqual(["'self'"]);
+      expect(policy.get("style-src"), JSON.stringify(o)).toEqual(["'self'"]);
+      expect(policy.get("connect-src"), JSON.stringify(o)).toEqual(["'self'"]);
+      const inline = [...policy].filter(([, sources]) => sources.includes("'unsafe-inline'")).map(([name]) => name);
+      expect(inline, JSON.stringify(o)).toEqual(o.surface === "admin" ? ["style-src-elem"] : []);
+    }
+  });
+
+  it("withSecurityHeaders without a dev hook is the strict policy (what the built worker always does)", () => {
+    for (const o of combos) {
+      expect(wrap(new Response("ok"), o).headers.get("Content-Security-Policy")).toBe(buildCsp(o));
+    }
+  });
+});
+
+describe("relaxCspForDev (astro dev only)", () => {
+  const strict = buildCsp({ mediaOrigin: "", secure: false });
+  const dev = parseCsp(relaxCspForDev(strict));
+
+  it("lets Vite's inline <style> and <script> run, and the HMR websocket connect to localhost only", () => {
+    expect(dev.get("script-src")).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(dev.get("style-src")).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(dev.get("connect-src")).toEqual(["'self'", "ws://localhost:*", "ws://127.0.0.1:*"]);
+  });
+
+  it("changes nothing else, and never adds unsafe-eval, a bare ws:/wss:, or a wildcard host", () => {
+    const base = parseCsp(strict);
+    for (const k of ["script-src", "style-src", "connect-src"]) {
+      dev.delete(k);
+      base.delete(k);
+    }
+    expect(dev).toEqual(base);
+    const raw = relaxCspForDev(strict);
+    expect(raw).not.toContain("unsafe-eval");
+    expect(raw).not.toMatch(/\bwss?: /);
+    expect(raw).not.toMatch(/\bwss?:;/);
+    expect(raw).not.toMatch(/ \* /);
+  });
+
+  it("keeps the admin's style-src-elem exception and style-src-attr 'none' as they are", () => {
+    const admin = parseCsp(relaxCspForDev(buildCsp({ mediaOrigin: "", secure: false, surface: "admin" })));
+    expect(admin.get("style-src-elem")).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(admin.get("style-src-attr")).toEqual(["'none'"]);
+  });
+
+  it("drops upgrade-insecure-requests, which would break http://localhost subresources", () => {
+    expect(relaxCspForDev(buildCsp({ mediaOrigin: "" }))).not.toContain("upgrade-insecure-requests");
+  });
+
+  it("through withSecurityHeaders, the hook replaces the strict policy on the response", () => {
+    const res = wrap(new Response("ok"), { secure: false, transformCsp: relaxCspForDev });
+    expect(csp(res).get("script-src")).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(csp(res).get("frame-ancestors")).toEqual(["'none'"]);
   });
 });

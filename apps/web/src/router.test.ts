@@ -197,6 +197,26 @@ describe("routeRequest security headers", () => {
     }
   });
 
+  it("is strict unless the entry passes the dev hook: Deps without transformCsp (the built worker) never relaxes", async () => {
+    const { call } = setup();
+    for (const path of ["/", "/en/", "/api/health", "/admin/"]) {
+      const policy = parse(await call(path));
+      expect(policy.get("script-src"), path).toEqual(["'self'"]);
+      expect(policy.get("connect-src"), path).toEqual(["'self'"]);
+      expect(policy.get("style-src"), path).toEqual(["'self'"]);
+    }
+  });
+
+  it("applies the dev hook (astro dev only) to every surface when the entry provides it", async () => {
+    const { astro, api, assets, env, ctx } = setup();
+    const deps: Deps = { api: { fetch: api }, astro, transformCsp: (csp) => `${csp}; x-dev-marker` };
+    for (const path of ["/", "/api/health", "/admin/"]) {
+      const res = await routeRequest(new Request(`http://localhost${path}`), env, ctx, deps);
+      expect(res.headers.get("Content-Security-Policy"), path).toContain("x-dev-marker");
+    }
+    expect(assets).toHaveBeenCalled();
+  });
+
   it("uses the origin of MEDIA_BASE_URL for img-src, and nothing when it is unset or malformed", async () => {
     expect(parse(await setup({ MEDIA_BASE_URL: "https://media.example.com/" }).call("/")).get("img-src")).toEqual(["'self'", "https://media.example.com", "data:"]);
     expect(parse(await setup({ MEDIA_BASE_URL: "" }).call("/")).get("img-src")).toEqual(["'self'", "data:"]);

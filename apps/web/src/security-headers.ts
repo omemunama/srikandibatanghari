@@ -33,6 +33,12 @@ export type SecurityHeaderOptions = {
    * rewrite http://localhost subresources to https and break local development).
    */
   secure?: boolean;
+  /**
+   * Hook that rewrites the CSP value before it is sent. Only `astro dev` provides one (worker.ts,
+   * behind `import.meta.env.DEV`; see security-headers-dev.ts). Left undefined, which is always the
+   * case in the built worker, the strict policy is sent unchanged.
+   */
+  transformCsp?: (csp: string) => string;
 };
 
 // Hostname characters only: letters, digits, dot, hyphen (IDN hosts arrive as punycode from the
@@ -107,7 +113,7 @@ export function withSecurityHeaders(res: Response, o: SecurityHeaderOptions): Re
   const h = out.headers;
   const secure = o.secure ?? true;
 
-  const ours = buildCsp(o);
+  const ours = o.transformCsp ? o.transformCsp(buildCsp(o)) : buildCsp(o);
   const theirs = h.get("Content-Security-Policy");
   h.set("Content-Security-Policy", theirs ? `${theirs}, ${ours}` : ours);
 

@@ -5,6 +5,8 @@ import { mediaOriginFromUrl, withSecurityHeaders } from "./security-headers";
 export type Deps = {
   api: { fetch(r: Request, e: Env, c: ExecutionContext): Response | Promise<Response> };
   astro: (r: Request, e: Env, c: ExecutionContext) => Promise<Response>;
+  /** CSP rewrite hook for `astro dev` only (worker.ts passes it under import.meta.env.DEV). */
+  transformCsp?: (csp: string) => string;
 };
 
 function isApiPath(pathname: string): boolean {
@@ -66,5 +68,6 @@ export async function routeRequest(r: Request, e: Env, c: ExecutionContext, d: D
     mediaOrigin: mediaOriginFromUrl(e.MEDIA_BASE_URL),
     surface: isAdminPath(url.pathname) ? "admin" : "public",
     secure: url.protocol === "https:",
+    transformCsp: d.transformCsp,
   });
 }

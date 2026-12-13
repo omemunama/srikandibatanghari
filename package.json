@@ -8,7 +8,8 @@
   "scripts": {
     "test": "vitest run",
     "build": "pnpm --filter @sbi/admin build && pnpm --filter @sbi/web build",
-    "dev": "pnpm --filter @sbi/web dev"
+    "dev": "pnpm --filter @sbi/web dev",
+    "preview:local": "bash scripts/preview-local.sh"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
