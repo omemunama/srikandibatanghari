@@ -13,6 +13,7 @@ import ServicesSection from "../components/ServicesSection.astro";
 import { t, type UiKey } from "../i18n/ui";
 import Base from "../layouts/Base.astro";
 import { contactLinks } from "../lib/contact-links";
+import { navPresence } from "../lib/nav";
 
 interface Props {
   locale: Locale;
@@ -37,6 +38,7 @@ const bridge: BridgePhoto[] = home.fleet
     return { media: f.photo, alt: `${category}: ${f.name}`, category, caption: f.name };
   });
 const path = "/";
+const presence = navPresence(home, links);
 ---
 <Base
   locale={locale}
@@ -44,7 +46,7 @@ const path = "/";
   description={settings?.seoDescription?.trim() || tagline || undefined}
   path={path}
 >
-  <Nav locale={locale} path={path} whatsapp={links.whatsapp} mailto={links.mailto} />
+  <Nav locale={locale} path={path} whatsapp={links.whatsapp} mailto={links.mailto} presence={presence} />
   <main id="isi" tabindex="-1">
     <Hero
       locale={locale}
@@ -61,5 +63,5 @@ const path = "/";
     <ClientsSection locale={locale} clients={home.clients} />
     <CtaSection locale={locale} whatsapp={links.whatsapp} mailto={links.mailto} />
   </main>
-  <Footer locale={locale} path={path} settings={settings} services={home.services} whatsapp={links.whatsapp} mailto={links.mailto} />
+  <Footer locale={locale} path={path} settings={settings} services={home.services} whatsapp={links.whatsapp} mailto={links.mailto} presence={presence} />
 </Base>

@@ -20,7 +20,7 @@ const { locale, clients } = Astro.props;
 const items = clients.filter((c) => hasContent(c.name));
 ---
 {hasContent(items) && (
-  <section class="bagian permukaan-kapur-2" aria-labelledby="klien-judul" data-alur>
+  <section id="klien" class="bagian permukaan-kapur-2" aria-labelledby="klien-judul" data-alur>
     <div class="rel" aria-hidden="true"><span class="rel__garis"></span><span class="rel__titik"></span></div>
     <div class="kontainer">
       <h2 id="klien-judul" class="judul-bagian">{t(locale, "home.clients")}</h2>

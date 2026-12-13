@@ -1,7 +1,9 @@
 ---
 import type { Locale } from "@sbi/shared";
 import { localePath } from "../i18n/hreflang";
-import { navItems, t } from "../i18n/ui";
+import { t } from "../i18n/ui";
+import { withPreview } from "../lib/links";
+import { visibleNavItems, type NavPresence } from "../lib/nav";
 import Icon from "./Icon.astro";
 import LanguageSwitcher from "./LanguageSwitcher.astro";
 
@@ -21,21 +23,26 @@ interface Props {
   mailto: string | null;
   /** Where the language switch points (defaults to `path`); error pages send it to the home page. */
   langPath?: string;
+  /** Pages with content (lib/nav.ts); omitted on error pages, which list every page. */
+  presence?: NavPresence;
 }
 
-const { locale, path, whatsapp, mailto, langPath = path } = Astro.props;
+const { locale, path, whatsapp, mailto, langPath = path, presence } = Astro.props;
+const preview = Astro.locals.preview === true;
+const href = (p: string) => withPreview(localePath(locale, p), preview);
+const items = visibleNavItems(presence);
 const isCurrent = (p: string) => (p === "/" ? path === "/" : path === p || path.startsWith(`${p}/`));
 ---
 <header class="kop" data-kop>
   <div class="kontainer kop__dalam">
-    <a class="logo" href={localePath(locale, "/")} aria-label={t(locale, "logo.home")}>
+    <a class="logo" href={href("/")} aria-label={t(locale, "logo.home")}>
       <span class="logo__gambar" aria-hidden="true"></span>
     </a>
     <nav class="kop__nav" aria-label={t(locale, "nav.label")}>
       <ul>
-        {navItems.map((item) => (
+        {items.map((item) => (
           <li>
-            <a href={localePath(locale, item.path)} aria-current={isCurrent(item.path) ? "page" : undefined}>
+            <a href={href(item.path)} aria-current={isCurrent(item.path) ? "page" : undefined}>
               {t(locale, item.key)}
             </a>
           </li>
@@ -45,7 +52,7 @@ const isCurrent = (p: string) => (p === "/" ? path === "/" : path === p || path.
     <div class="kop__aksi">
       <LanguageSwitcher locale={locale} path={langPath} />
       {whatsapp && (
-        <a class="tombol tombol--putih kop__wa" href={whatsapp} rel="noopener" target="_blank">
+        <a class="tombol tombol--putih kop__wa" href={whatsapp} rel="noopener noreferrer" target="_blank">
           <Icon name="chat" />
           {t(locale, "cta.whatsapp")}
         </a>
@@ -65,9 +72,9 @@ const isCurrent = (p: string) => (p === "/" ? path === "/" : path === p || path.
   </button>
   <nav aria-label={t(locale, "nav.label")}>
     <ul>
-      {navItems.map((item) => (
+      {items.map((item) => (
         <li data-menu-tautan>
-          <a href={localePath(locale, item.path)} aria-current={isCurrent(item.path) ? "page" : undefined}>
+          <a href={href(item.path)} aria-current={isCurrent(item.path) ? "page" : undefined}>
             {t(locale, item.key)}
           </a>
         </li>
@@ -77,7 +84,7 @@ const isCurrent = (p: string) => (p === "/" ? path === "/" : path === p || path.
   {(whatsapp || mailto) && (
     <div class="menu-panel__aksi" data-menu-tautan>
       {whatsapp && (
-        <a class="tombol tombol--kuning" href={whatsapp} rel="noopener" target="_blank">
+        <a class="tombol tombol--kuning" href={whatsapp} rel="noopener noreferrer" target="_blank">
           <Icon name="chat" />
           {t(locale, "cta.whatsapp")}
         </a>

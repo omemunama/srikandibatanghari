@@ -1,0 +1,11 @@
+---
+import Contact from "../../views/Contact.astro";
+import { contactLinks } from "../../lib/contact-links";
+import { navPresence } from "../../lib/nav";
+import { notFoundResponse } from "../../lib/preview";
+
+const data = await Astro.locals.service.getContactPage("en");
+const links = contactLinks({ whatsapp: data.settings?.whatsapp ?? null, email: data.settings?.email ?? null }, "en");
+if (!navPresence(data, links).contact) return notFoundResponse(Astro.locals.preview);
+---
+<Contact locale="en" data={data} />

@@ -1,0 +1,73 @@
+---
+import type { FleetView } from "@sbi/core";
+import type { Locale } from "@sbi/shared";
+import { t, type UiKey } from "../i18n/ui";
+import { whatsappLink } from "../lib/contact-links";
+import { parseSpecs } from "../lib/specs";
+import { hasContent } from "../lib/visibility";
+import Icon from "./Icon.astro";
+import PhotoFrame from "./PhotoFrame.astro";
+
+/**
+ * Fleet plate (direction.md 5.4), used on the dark home section and on the light Armada page; the
+ * surface sets the colours. The unit count is the only number shown and comes from the data.
+ * Specifications are free text: "Label: value" lines become rows, other lines stay plain text.
+ */
+interface Props {
+  locale: Locale;
+  item: FleetView;
+  /** Raw Settings WhatsApp value; the per-item ask button is hidden when it is unusable. */
+  whatsapp: string | null;
+  /** More than six items: the numeral steps down to t-h2. */
+  compact?: boolean;
+  /** h3 under a section heading (home, category groups), h2 directly under the page h1. */
+  level?: 2 | 3;
+}
+
+const { locale, item: f, whatsapp, compact = false, level = 3 } = Astro.props;
+const Heading = level === 2 ? "h2" : "h3";
+const plural = new Intl.PluralRules(locale);
+const unit = (n: number) => t(locale, plural.select(n) === "one" ? "home.fleet.unit.one" : "home.fleet.unit");
+const category = t(locale, `fleet.${f.category}` as UiKey);
+// Fleet items have no alt-text field: the name (with its category) describes the photo.
+const alt = `${category}: ${f.name}`;
+const hasPhoto = Boolean(f.photo?.key);
+const specs = parseSpecs(f.specs);
+const ask = whatsappLink(whatsapp, t(locale, "home.fleet.message", { name: f.name }));
+---
+<article class:list={["plat-armada", { "plat-armada--tanpa-foto": !hasPhoto, "plat-armada--ringkas": compact }]}>
+  {hasPhoto && (
+    <div class="plat-armada__foto">
+      <PhotoFrame media={f.photo} alt={alt} preset="lebar" category={category} />
+    </div>
+  )}
+  <div class="plat-armada__info">
+    {!hasPhoto && <span class="label-unit spec">{category}</span>}
+    <Heading class="plat-armada__nama">{f.name}</Heading>
+    {f.quantity !== null && f.quantity > 0 && (
+      <p class="plat-armada__jumlah">
+        <span class="plat-armada__angka">{f.quantity}</span>
+        <span class="plat-armada__satuan">{unit(f.quantity)}</span>
+      </p>
+    )}
+    {hasContent(specs) && (
+      <ul class="spesifikasi" data-spesifikasi>
+        {specs.map((s) => (
+          <li class:list={{ "spesifikasi--teks": !s.label }}>
+            {s.label && <span class="spesifikasi__label">{s.label}</span>}
+            <span class="spec">{s.value}</span>
+            <span class="spesifikasi__garis" aria-hidden="true" data-spesifikasi-garis></span>
+          </li>
+        ))}
+      </ul>
+    )}
+    {ask && (
+      <p class="plat-armada__aksi">
+        <a class="tombol tombol--kuning" href={ask} rel="noopener noreferrer" target="_blank">
+          <Icon name="chat" />
+          {t(locale, "home.fleet.ask")}
+        </a>
+      </p>
+    )}
+  </div>
+</article>

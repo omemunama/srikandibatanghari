@@ -3,7 +3,9 @@ import type { ServiceView, SettingsView } from "@sbi/core";
 import type { Locale } from "@sbi/shared";
 import { socialPlatforms } from "@sbi/shared";
 import { localePath } from "../i18n/hreflang";
-import { navItems, t } from "../i18n/ui";
+import { t } from "../i18n/ui";
+import { withPreview } from "../lib/links";
+import { visibleNavItems, type NavPresence } from "../lib/nav";
 import { displayWhatsApp } from "../lib/contact-links";
 import { hasContent } from "../lib/visibility";
 import Icon from "./Icon.astro";
@@ -20,9 +22,15 @@ interface Props {
   services: ServiceView[];
   whatsapp: string | null;
   mailto: string | null;
+  presence?: NavPresence;
+  /** The fixed mobile contact bar (direction.md 3.2); off on the Kontak page. */
+  contactBar?: boolean;
 }
 
-const { locale, path, settings, services, whatsapp, mailto } = Astro.props;
+const { locale, path, settings, services, whatsapp, mailto, presence, contactBar = true } = Astro.props;
+const preview = Astro.locals.preview === true;
+const href = (p: string) => withPreview(localePath(locale, p), preview);
+const bar = contactBar && Boolean(whatsapp || mailto);
 const companyName = settings?.companyName?.trim() || "PT Srikandi Batanghari Indonesia";
 const tagline = settings?.tagline?.trim();
 const phone = settings?.phone?.trim();
@@ -44,11 +52,11 @@ const socials = socialPlatforms
 const hasContact = Boolean(whatsapp || mailto || phone || address);
 const year = new Date().getFullYear();
 ---
-<footer class:list={["kaki permukaan-dalam", { "ada-bar-kontak": whatsapp || mailto }]} data-kaki>
+<footer class:list={["kaki permukaan-dalam", { "ada-bar-kontak": bar }]} data-kaki>
   <div class="kontainer">
     <div class="kaki__kolom">
       <div class="kaki__merek">
-        <a class="logo" href={localePath(locale, "/")} aria-label={t(locale, "logo.home")}>
+        <a class="logo" href={href("/")} aria-label={t(locale, "logo.home")}>
           <span class="logo__gambar" aria-hidden="true"></span>
         </a>
         {tagline && <p>{tagline}</p>}
@@ -56,8 +64,8 @@ const year = new Date().getFullYear();
       <nav id="navigasi-kaki" aria-labelledby="kaki-halaman">
         <h2 id="kaki-halaman">{t(locale, "footer.pages")}</h2>
         <ul>
-          {navItems.map((item) => (
-            <li><a href={localePath(locale, item.path)}>{t(locale, item.key)}</a></li>
+          {visibleNavItems(presence).map((item) => (
+            <li><a href={href(item.path)}>{t(locale, item.key)}</a></li>
           ))}
         </ul>
       </nav>
@@ -66,7 +74,7 @@ const year = new Date().getFullYear();
           <h2>{t(locale, "footer.services")}</h2>
           <ul>
             {serviceLinks.map((s) => (
-              <li><a href={localePath(locale, `/layanan/${s.slug}`)}>{s.title}</a></li>
+              <li><a href={href(`/layanan/${s.slug}`)}>{s.title}</a></li>
             ))}
           </ul>
         </div>
@@ -76,7 +84,7 @@ const year = new Date().getFullYear();
           {hasContact && <h2>{t(locale, "footer.contact")}</h2>}
           {hasContact && (
             <ul>
-              {whatsapp && waText && <li><a href={whatsapp} rel="noopener" target="_blank">WhatsApp {waText}</a></li>}
+              {whatsapp && waText && <li><a href={whatsapp} rel="noopener noreferrer" target="_blank">WhatsApp {waText}</a></li>}
               {mailto && email && <li><a href={mailto}>{email}</a></li>}
               {phone && <li><span>{phone}</span></li>}
             </ul>
@@ -85,7 +93,7 @@ const year = new Date().getFullYear();
           {hasContent(socials) && (
             <ul aria-label={t(locale, "footer.social")}>
               {socials.map((s) => (
-                <li><a href={s.href} rel="noopener me" target="_blank">{s.name}</a></li>
+                <li><a href={s.href} rel="noopener noreferrer me" target="_blank">{s.name}</a></li>
               ))}
             </ul>
           )}
@@ -99,10 +107,10 @@ const year = new Date().getFullYear();
   </div>
 </footer>
 
-{(whatsapp || mailto) && (
+{bar && (
   <div class="bar-kontak" data-bar-kontak>
     {whatsapp && (
-      <a class="tombol tombol--kuning" href={whatsapp} rel="noopener" target="_blank">
+      <a class="tombol tombol--kuning" href={whatsapp} rel="noopener noreferrer" target="_blank">
         <Icon name="chat" />
         WhatsApp
       </a>

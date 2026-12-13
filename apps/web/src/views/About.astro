@@ -1,0 +1,96 @@
+---
+import type { AboutPageData } from "@sbi/core";
+import type { Locale } from "@sbi/shared";
+import ClientsSection from "../components/ClientsSection.astro";
+import PageBand from "../components/PageBand.astro";
+import PhotoFrame from "../components/PhotoFrame.astro";
+import { t } from "../i18n/ui";
+import Page from "../layouts/Page.astro";
+import { richTextHtml } from "../lib/rich-text";
+import { hasContent } from "../lib/visibility";
+
+/**
+ * Tentang Kami (direction.md 5.2). Every block is rendered only when its field has content
+ * (spec 5.3): profile, founding year, vision and mission, legal documents. The page itself is a
+ * 404 when none of them has content (see aboutHasContent, used by the route).
+ */
+interface Props {
+  locale: Locale;
+  data: AboutPageData;
+}
+
+const { locale, data } = Astro.props;
+const about = data.about!;
+const body = richTextHtml(about.bodyHtml);
+const vision = about.vision?.trim();
+const mission = about.mission?.trim();
+const legal = (about.legalDocs ?? []).filter((d) => hasContent(d?.name));
+const year = about.foundedYear;
+// About has no alt-text field: the photo is described by the company name (data, not invented).
+const photoAlt = data.settings?.companyName?.trim() || about.title?.trim() || t(locale, "page.about");
+const hasPhoto = Boolean(about.photo?.key);
+---
+<Page locale={locale} title={about.title?.trim() || t(locale, "page.about")} metaTitle={about.metaTitle} description={about.metaDescription} path="/tentang" shell={data}>
+  <PageBand title={about.title?.trim() || t(locale, "page.about")} />
+
+  {body && (
+    <section class="bagian permukaan-kapur" aria-label={t(locale, "about.profile")}>
+      <div class:list={["kontainer profil", { "profil--foto": hasPhoto }]}>
+        <div class="teks-kaya profil__teks" set:html={body} />
+        {hasPhoto && (
+          <div class="profil__foto">
+            <PhotoFrame media={about.photo} alt={photoAlt} preset="standar" />
+          </div>
+        )}
+      </div>
+    </section>
+  )}
+
+  {year !== null && year > 0 && (
+    <section class:list={["bagian permukaan-kapur fakta", { "fakta--rapat": body }]} aria-label={t(locale, "about.founded", { year: String(year) })}>
+      <div class="kontainer">
+        <p class="fakta__baris">{t(locale, "about.founded", { year: String(year) })}</p>
+      </div>
+    </section>
+  )}
+
+  {(vision || mission) && (
+    <section class="bagian permukaan-gelap" aria-labelledby="visi-judul">
+      <div class="kontainer">
+        <h2 id="visi-judul" class="judul-bagian">{t(locale, "about.vm")}</h2>
+        <div class="visi-misi">
+          {vision && (
+            <div>
+              <h3>{t(locale, "about.vision")}</h3>
+              <p>{vision}</p>
+            </div>
+          )}
+          {mission && (
+            <div>
+              <h3>{t(locale, "about.mission")}</h3>
+              <p>{mission}</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  )}
+
+  {legal.length > 0 && (
+    <section class="bagian permukaan-kapur" aria-labelledby="legal-judul">
+      <div class="kontainer">
+        <h2 id="legal-judul" class="judul-bagian">{t(locale, "about.legal")}</h2>
+        <dl class="legal">
+          {legal.map((d) => (
+            <div>
+              <dt>{d.name}</dt>
+              {hasContent(d.number) && <dd class="spec">{d.number}</dd>}
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  )}
+
+  <ClientsSection locale={locale} clients={data.clients} />
+</Page>

@@ -28,3 +28,13 @@ export function visibleNavItems(presence: NavPresence | undefined) {
     return !presence || key === null || presence[key];
   });
 }
+
+/** Presence for the navigation from a page's data (packages/core PageShell) and its contact links. */
+export function navPresence(
+  shell: { presence: { services: boolean; fleet: boolean; gallery: boolean; about: boolean }; settings: { phone: string | null; address: string | null } | null },
+  links: { whatsapp: string | null; mailto: string | null },
+): NavPresence {
+  const { services, fleet, gallery, about } = shell.presence;
+  const contact = Boolean(links.whatsapp || links.mailto || shell.settings?.phone?.trim() || shell.settings?.address?.trim());
+  return { about, services, fleet, gallery, contact };
+}

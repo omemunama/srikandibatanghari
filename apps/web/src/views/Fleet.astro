@@ -1,0 +1,54 @@
+---
+import type { FleetPageData } from "@sbi/core";
+import { fleetCategories, type Locale } from "@sbi/shared";
+import FleetPlate from "../components/FleetPlate.astro";
+import PageBand from "../components/PageBand.astro";
+import { t, type UiKey } from "../i18n/ui";
+import Page from "../layouts/Page.astro";
+import { hasContent } from "../lib/visibility";
+
+/**
+ * Armada (direction.md 5.4): fleet plates on paper, alternating sides. Grouped under a heading per
+ * category only when more than one category has items. Lists exactly the visible fleet items: no
+ * category is added or removed by the template (excavator and tugboat appear only if an admin adds
+ * and publishes them).
+ */
+interface Props {
+  locale: Locale;
+  data: FleetPageData;
+}
+
+const { locale, data } = Astro.props;
+const items = data.fleet.filter((f) => hasContent(f.name));
+const compact = items.length > 6;
+const groups = fleetCategories
+  .map((category) => ({ category, items: items.filter((f) => f.category === category) }))
+  .filter((g) => g.items.length > 0);
+const grouped = groups.length > 1;
+const whatsapp = data.settings?.whatsapp ?? null;
+---
+<Page locale={locale} title={t(locale, "page.fleet")} path="/armada" shell={data}>
+  <PageBand title={t(locale, "page.fleet")} />
+  <section class="bagian permukaan-kapur armada-halaman" aria-labelledby="halaman-judul">
+    <div class="kontainer">
+      {grouped ? (
+        groups.map((g) => (
+          <div class="armada__kelompok">
+            <h2 class="judul-bagian">{t(locale, `fleet.${g.category}` as UiKey)}</h2>
+            <ul class="armada__daftar">
+              {g.items.map((f) => (
+                <li><FleetPlate locale={locale} item={f} whatsapp={whatsapp} compact={compact} level={3} /></li>
+              ))}
+            </ul>
+          </div>
+        ))
+      ) : (
+        <ul class="armada__daftar armada__daftar--awal">
+          {items.map((f) => (
+            <li><FleetPlate locale={locale} item={f} whatsapp={whatsapp} compact={compact} level={2} /></li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </section>
+</Page>

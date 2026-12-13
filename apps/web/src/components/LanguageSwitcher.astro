@@ -3,6 +3,7 @@ import type { Locale } from "@sbi/shared";
 import { localePath } from "../i18n/hreflang";
 import { locales } from "../i18n/locales";
 import { t } from "../i18n/ui";
+import { withPreview } from "../lib/links";
 
 /**
  * ID | EN pill (direction.md 3.1). Each link goes to the SAME page in the other language (one slug
@@ -18,12 +19,13 @@ interface Props {
 }
 
 const { locale, path, light = false } = Astro.props;
+const preview = Astro.locals.preview === true;
 const names: Record<Locale, string> = { id: "Bahasa Indonesia", en: "English" };
 ---
 <nav class:list={["bahasa", { "bahasa--terang": light }]} aria-label={t(locale, "lang.label")}>
   {locales.map((l) => (
     <a
-      href={localePath(l, path)}
+      href={withPreview(localePath(l, path), preview)}
       lang={l}
       hreflang={l}
       aria-label={names[l]}

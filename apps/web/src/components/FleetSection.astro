@@ -2,16 +2,14 @@
 import type { FleetView } from "@sbi/core";
 import type { Locale } from "@sbi/shared";
 import { localePath } from "../i18n/hreflang";
-import { t, type UiKey } from "../i18n/ui";
-import { whatsappLink } from "../lib/contact-links";
+import { t } from "../i18n/ui";
+import { withPreview } from "../lib/links";
 import { hasContent } from "../lib/visibility";
-import Icon from "./Icon.astro";
-import PhotoFrame from "./PhotoFrame.astro";
+import FleetPlate from "./FleetPlate.astro";
 
 /**
  * Fleet on the home page (direction.md 5.1 #4 and 5.4), dark surface. One plate per published
- * item, photo and info alternating sides. The unit count is the only number shown and comes from
- * the data. Specifications are free text: one line per spec, "Label: value" lines become rows.
+ * item, photo and info alternating sides.
  */
 interface Props {
   locale: Locale;
@@ -23,77 +21,22 @@ const { locale, fleet, whatsapp } = Astro.props;
 const items = fleet.filter((f) => hasContent(f.name));
 // More than six items: the numeral steps down to t-h2 so the list stays tidy (direction.md 5.4).
 const compact = items.length > 6;
-const plural = new Intl.PluralRules(locale);
-const unit = (n: number) => t(locale, plural.select(n) === "one" ? "home.fleet.unit.one" : "home.fleet.unit");
-
-function specRows(text: string | null) {
-  return (text ?? "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const m = /^([^:]{1,60}):\s*(.+)$/.exec(line);
-      return m ? { label: m[1]!.trim(), value: m[2]!.trim() } : { label: null, value: line };
-    });
-}
+const all = withPreview(localePath(locale, "/armada"), Astro.locals.preview === true);
 ---
 {hasContent(items) && (
-  <section class="bagian permukaan-gelap" aria-labelledby="armada-judul" data-alur>
+  <section id="armada" class="bagian permukaan-gelap" aria-labelledby="armada-judul" data-alur>
     <div class="rel" aria-hidden="true"><span class="rel__garis"></span><span class="rel__titik"></span></div>
     <div class="kontainer">
       <h2 id="armada-judul" class="judul-bagian">{t(locale, "home.fleet")}</h2>
       <ul class="armada__daftar">
-        {items.map((f) => {
-          const category = t(locale, `fleet.${f.category}` as UiKey);
-          // Fleet items have no alt-text field: the name (with its category) describes the photo.
-          const alt = `${category}: ${f.name}`;
-          const hasPhoto = Boolean(f.photo?.key);
-          const specs = specRows(f.specs);
-          const ask = whatsappLink(whatsapp, t(locale, "home.fleet.message", { name: f.name }));
-          return (
-            <li>
-              <article class:list={["plat-armada", { "plat-armada--tanpa-foto": !hasPhoto, "plat-armada--ringkas": compact }]}>
-                {hasPhoto && (
-                  <div class="plat-armada__foto">
-                    <PhotoFrame media={f.photo} alt={alt} preset="lebar" category={category} />
-                  </div>
-                )}
-                <div class="plat-armada__info">
-                  {!hasPhoto && <span class="label-unit spec">{category}</span>}
-                  <h3>{f.name}</h3>
-                  {f.quantity !== null && f.quantity > 0 && (
-                    <p class="plat-armada__jumlah">
-                      <span class="plat-armada__angka">{f.quantity}</span>
-                      <span class="plat-armada__satuan">{unit(f.quantity)}</span>
-                    </p>
-                  )}
-                  {hasContent(specs) && (
-                    <ul class="spesifikasi" data-spesifikasi>
-                      {specs.map((s) => (
-                        <li>
-                          {s.label && <span class="spesifikasi__label">{s.label}</span>}
-                          <span class="spec">{s.value}</span>
-                          <span class="spesifikasi__garis" aria-hidden="true" data-spesifikasi-garis></span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {ask && (
-                    <p class="plat-armada__aksi">
-                      <a class="tombol tombol--kuning" href={ask} rel="noopener" target="_blank">
-                        <Icon name="chat" />
-                        {t(locale, "home.fleet.ask")}
-                      </a>
-                    </p>
-                  )}
-                </div>
-              </article>
-            </li>
-          );
-        })}
+        {items.map((f) => (
+          <li>
+            <FleetPlate locale={locale} item={f} whatsapp={whatsapp} compact={compact} />
+          </li>
+        ))}
       </ul>
       <p class="armada__semua">
-        <a class="tautan" href={localePath(locale, "/armada")}>{t(locale, "home.fleet.all")}</a>
+        <a class="tautan" href={all}>{t(locale, "home.fleet.all")}</a>
       </p>
     </div>
   </section>

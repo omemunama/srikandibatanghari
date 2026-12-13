@@ -1,0 +1,88 @@
+---
+import type { ServicePageData, ServiceView } from "@sbi/core";
+import type { Locale } from "@sbi/shared";
+import Icon from "../components/Icon.astro";
+import PageBand from "../components/PageBand.astro";
+import PhotoFrame from "../components/PhotoFrame.astro";
+import ServiceRow from "../components/ServiceRow.astro";
+import { localePath } from "../i18n/hreflang";
+import { t } from "../i18n/ui";
+import Page from "../layouts/Page.astro";
+import { contactLinks, whatsappLink } from "../lib/contact-links";
+import { withPreview } from "../lib/links";
+import { richTextHtml } from "../lib/rich-text";
+import { hasContent } from "../lib/visibility";
+
+/**
+ * Service detail (direction.md 5.3): short brand band with breadcrumb and h1, the main photo
+ * overlapping it, the description (sanitised rich text) beside a sticky contact panel whose
+ * WhatsApp message names the service, then two other services. The route 404s for an unknown or
+ * draft slug before this view is ever rendered.
+ */
+interface Props {
+  locale: Locale;
+  data: ServicePageData & { service: ServiceView };
+}
+
+const { locale, data } = Astro.props;
+const s = data.service;
+const preview = Astro.locals.preview === true;
+const href = (p: string) => withPreview(localePath(locale, p), preview);
+const title = s.title?.trim() || s.slug;
+const body = richTextHtml(s.descriptionHtml);
+const settings = data.settings;
+const ask = whatsappLink(settings?.whatsapp ?? null, t(locale, "service.message", { title }));
+const { mailto } = contactLinks({ whatsapp: null, email: settings?.email ?? null }, locale);
+const others = data.services.filter((o) => o.slug !== s.slug && hasContent(o.title)).slice(0, 2);
+const hasPhoto = Boolean(s.photo?.key && s.photoAlt?.trim());
+const crumbs = [
+  { label: t(locale, "nav.home"), href: href("/") },
+  { label: t(locale, "nav.services"), href: href("/layanan") },
+];
+---
+<Page locale={locale} title={title} metaTitle={s.metaTitle} description={s.metaDescription || s.summary} path={`/layanan/${s.slug}`} shell={data}>
+  <PageBand title={title} lead={s.summary} breadcrumb={crumbs} breadcrumbLabel={t(locale, "nav.breadcrumb")} overlap={hasPhoto} />
+  {hasPhoto && (
+    <div class="detail__foto">
+      <div class="kontainer">
+        <PhotoFrame media={s.photo} alt={s.photoAlt} preset="lebar" eager motion={false} />
+      </div>
+    </div>
+  )}
+  {(body || ask || mailto) && (
+    <section class="bagian permukaan-kapur" aria-label={title}>
+      <div class:list={["kontainer detail", { "detail--tanpa-teks": !body }]}>
+        {body && <div class="teks-kaya detail__teks" set:html={body} />}
+        {(ask || mailto) && (
+          <aside class="panel-tanya" aria-labelledby="tanya-judul">
+            <h2 id="tanya-judul">{t(locale, "service.ask")}</h2>
+            {ask && (
+              <a class="tombol tombol--hijau" href={ask} rel="noopener noreferrer" target="_blank">
+                <Icon name="chat" />
+                {t(locale, "cta.whatsapp")}
+              </a>
+            )}
+            {mailto && (
+              <a class="tautan-email" href={mailto}>
+                <Icon name="mail" />
+                {t(locale, "cta.email")}
+              </a>
+            )}
+          </aside>
+        )}
+      </div>
+    </section>
+  )}
+  {others.length > 0 && (
+    <section class="bagian permukaan-kapur-2" aria-labelledby="lainnya-judul">
+      <div class="kontainer">
+        <h2 id="lainnya-judul" class="judul-bagian">{t(locale, "service.others")}</h2>
+        <ul class="layanan__daftar layanan__daftar--lain">
+          {others.map((o) => (
+            <li><ServiceRow locale={locale} service={o} /></li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+</Page>

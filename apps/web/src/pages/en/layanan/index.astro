@@ -1,0 +1,8 @@
+---
+import Services from "../../../views/Services.astro";
+import { notFoundResponse } from "../../../lib/preview";
+
+const data = await Astro.locals.service.getServicesPage("en");
+if (data.services.length === 0) return notFoundResponse(Astro.locals.preview);
+---
+<Services locale="en" data={data} />

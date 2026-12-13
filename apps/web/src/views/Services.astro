@@ -1,0 +1,51 @@
+---
+import type { PageShell } from "@sbi/core";
+import type { Locale } from "@sbi/shared";
+import PageBand from "../components/PageBand.astro";
+import PhotoFrame from "../components/PhotoFrame.astro";
+import { localePath } from "../i18n/hreflang";
+import { t } from "../i18n/ui";
+import Page from "../layouts/Page.astro";
+import { withPreview } from "../lib/links";
+import { hasContent } from "../lib/visibility";
+
+/**
+ * Layanan (direction.md 5.3, list): large alternating blocks, wide photo on one side (7 columns)
+ * and text on the other (5), separated by space rather than cards. No photo: one 64ch text column.
+ */
+interface Props {
+  locale: Locale;
+  data: PageShell;
+}
+
+const { locale, data } = Astro.props;
+const preview = Astro.locals.preview === true;
+const services = data.services.filter((s) => hasContent(s.title));
+---
+<Page locale={locale} title={t(locale, "page.services")} path="/layanan" shell={data}>
+  <PageBand title={t(locale, "page.services")} lead={t(locale, "home.services.intro")} />
+  <section class="bagian permukaan-kapur" aria-labelledby="halaman-judul">
+    <ul class="kontainer blok-layanan__daftar">
+      {services.map((s) => {
+        const href = withPreview(localePath(locale, `/layanan/${s.slug}`), preview);
+        const hasPhoto = Boolean(s.photo?.key && s.photoAlt?.trim());
+        return (
+          <li class:list={["blok-layanan", { "blok-layanan--tanpa-foto": !hasPhoto }]}>
+            {hasPhoto && (
+              <a class="blok-layanan__foto" href={href} tabindex="-1" aria-hidden="true">
+                <PhotoFrame media={s.photo} alt={s.photoAlt} preset="lebar" />
+              </a>
+            )}
+            <div class="blok-layanan__teks">
+              <h2><a href={href}>{s.title}</a></h2>
+              {hasContent(s.summary) && <p>{s.summary}</p>}
+              <a class="tautan" href={href}>
+                {t(locale, "home.services.more")}<span class="sr-only">: {s.title}</span>
+              </a>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+</Page>

@@ -1,10 +1,9 @@
 ---
 import type { ServiceView } from "@sbi/core";
 import type { Locale } from "@sbi/shared";
-import { localePath } from "../i18n/hreflang";
 import { t } from "../i18n/ui";
 import { hasContent } from "../lib/visibility";
-import PhotoFrame from "./PhotoFrame.astro";
+import ServiceRow from "./ServiceRow.astro";
 
 /**
  * Services (direction.md 5.1 #2): sticky heading column, then one wide row per published service
@@ -19,7 +18,7 @@ const { locale, services } = Astro.props;
 const rows = services.filter((s) => hasContent(s.title));
 ---
 {hasContent(rows) && (
-  <section class="bagian permukaan-kapur" aria-labelledby="layanan-judul" data-alur>
+  <section id="layanan" class="bagian permukaan-kapur" aria-labelledby="layanan-judul" data-alur>
     <div class="rel" aria-hidden="true"><span class="rel__garis"></span><span class="rel__titik"></span></div>
     <div class="kontainer layanan">
       <div class="layanan__kepala">
@@ -29,14 +28,7 @@ const rows = services.filter((s) => hasContent(s.title));
       <ul class="layanan__daftar">
         {rows.map((s) => (
           <li>
-            <a class="baris-layanan" href={localePath(locale, `/layanan/${s.slug}`)}>
-              <PhotoFrame media={s.photo} alt={s.photoAlt} preset="mungil" />
-              <div class="baris-layanan__teks">
-                <h3>{s.title}</h3>
-                {hasContent(s.summary) && <p>{s.summary}</p>}
-                <span class="baris-layanan__lagi">{t(locale, "home.services.more")}</span>
-              </div>
-            </a>
+            <ServiceRow locale={locale} service={s} />
           </li>
         ))}
       </ul>

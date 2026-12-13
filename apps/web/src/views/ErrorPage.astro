@@ -5,6 +5,7 @@ import RiverRibbon from "../components/RiverRibbon.astro";
 import { localePath } from "../i18n/hreflang";
 import { t } from "../i18n/ui";
 import Base from "../layouts/Base.astro";
+import { withPreview } from "../lib/links";
 
 /**
  * Themed 404 and 500 (direction.md 5.7): brand surface, static ribbon, one sentence, a link home.
@@ -29,7 +30,7 @@ const body = t(locale, kind === "404" ? "notfound.body" : "error.body");
         <div class="hero__isi">
           <h1 id="galat-judul">{title}</h1>
           <p class="lead">{body}</p>
-          <a class="tombol tombol--putih" href={localePath(locale, "/")}>{t(locale, "back.home")}</a>
+          <a class="tombol tombol--putih" href={withPreview(localePath(locale, "/"), Astro.locals.preview === true)}>{t(locale, "back.home")}</a>
         </div>
       </div>
     </section>

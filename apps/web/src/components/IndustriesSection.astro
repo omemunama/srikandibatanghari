@@ -15,7 +15,7 @@ const { locale, industries } = Astro.props;
 const items = industries.filter((i) => hasContent(i.name));
 ---
 {hasContent(items) && (
-  <section class="bagian permukaan-kapur-2" aria-labelledby="industri-judul" data-alur>
+  <section id="industri" class="bagian permukaan-kapur-2" aria-labelledby="industri-judul" data-alur>
     <div class="rel" aria-hidden="true"><span class="rel__garis"></span><span class="rel__titik"></span></div>
     <div class="kontainer">
       <h2 id="industri-judul" class="judul-bagian">{t(locale, "home.industries")}</h2>

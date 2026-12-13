@@ -1,0 +1,8 @@
+---
+import Fleet from "../views/Fleet.astro";
+import { notFoundResponse } from "../lib/preview";
+
+const data = await Astro.locals.service.getFleetPage("id");
+if (data.fleet.length === 0) return notFoundResponse(Astro.locals.preview);
+---
+<Fleet locale="id" data={data} />

@@ -12,9 +12,13 @@ import { hasContent } from "../lib/visibility";
 interface Props {
   locale: Locale;
   areas: AreaView[];
+  /** A6 diagram animation and the section rail; off on the Kontak page (direction.md 5.6). */
+  animate?: boolean;
+  surface?: "kapur" | "kapur-2";
 }
 
-const { locale, areas } = Astro.props;
+const { locale, areas, animate = true, surface = "kapur" } = Astro.props;
+const on = (flag: boolean) => (flag ? "" : undefined);
 const items = areas.filter((a) => hasContent(a.name));
 const detail = (a: AreaView) => {
   const kind = t(locale, a.kind === "port" ? "area.port" : "area.city");
@@ -22,11 +26,11 @@ const detail = (a: AreaView) => {
 };
 ---
 {hasContent(items) && (
-  <section class="bagian permukaan-kapur" aria-labelledby="area-judul" data-alur>
-    <div class="rel" aria-hidden="true"><span class="rel__garis"></span><span class="rel__titik"></span></div>
+  <section id="area-layanan" class={`bagian permukaan-${surface}`} aria-labelledby="area-judul" data-alur={on(animate)}>
+    {animate && <div class="rel" aria-hidden="true"><span class="rel__garis"></span><span class="rel__titik"></span></div>}
     <div class="kontainer">
       <h2 id="area-judul" class="judul-bagian">{t(locale, "home.areas")}</h2>
-      <ul class="alur" data-alur-diagram>
+      <ul class="alur" data-alur-diagram={on(animate)}>
         {items.map((a) => (
           <li data-alur-item>
             <span class="alur__ruas" aria-hidden="true" data-alur-ruas></span>

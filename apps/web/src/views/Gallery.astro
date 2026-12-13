@@ -1,0 +1,118 @@
+---
+import { env } from "cloudflare:workers";
+import type { GalleryPageData } from "@sbi/core";
+import { mediaUrl, type Locale } from "@sbi/shared";
+import Icon from "../components/Icon.astro";
+import PageBand from "../components/PageBand.astro";
+import { localePath } from "../i18n/hreflang";
+import { t } from "../i18n/ui";
+import Page from "../layouts/Page.astro";
+import type { GalleryModel } from "../lib/gallery";
+import { withPreview } from "../lib/links";
+
+/**
+ * Galeri (direction.md 5.5): uniform grid (3 columns from 1024 px, 2 below), every cell cropped to
+ * 4:3, caption strip under the photo. Category chips only when more than one category has photos
+ * (so no "Kantor" until there is an office photo); `?kategori=` filters on the server too, so a
+ * filtered link can be shared and works without JS. The lightbox (A10) is the native <dialog>
+ * driven by scripts/lightbox.ts (an external module; strict CSP). Without JS each photo is a
+ * plain link to the image file. No photo is featured: the grid is uniform and keeps the CMS order.
+ */
+interface Props {
+  locale: Locale;
+  data: GalleryPageData;
+  model: GalleryModel;
+}
+
+const { locale, data, model } = Astro.props;
+const preview = Astro.locals.preview === true;
+const page = localePath(locale, "/galeri");
+const chipHref = (cat: string | null) => withPreview(cat ? `${page}?kategori=${cat}` : page, preview);
+const label = (cat: string) => t(locale, cat === "office" ? "gallery.office" : "gallery.fleet");
+// The first row is above the fold on desktop; everything after it loads lazily.
+const EAGER = 3;
+---
+<Page locale={locale} title={t(locale, "page.gallery")} path="/galeri" shell={data}>
+  <PageBand title={t(locale, "page.gallery")} />
+  <section class="bagian permukaan-kapur galeri-halaman" aria-labelledby="halaman-judul" data-galeri>
+    <div class="kontainer">
+      {model.showFilter && (
+        <nav class="saring" aria-label={t(locale, "gallery.filter")}>
+          <ul>
+            {[null, ...model.categories].map((cat) => (
+              <li>
+                <a href={chipHref(cat)} aria-current={model.active === cat ? "true" : undefined} data-galeri-saring={cat ?? ""}>
+                  {cat ? label(cat) : t(locale, "gallery.all")}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      <ul class="galeri">
+        {model.cells.map((c, i) => {
+          const src = mediaUrl(c.item.media.key, env);
+          const caption = c.item.caption?.trim();
+          return (
+            <li hidden={c.hidden} data-galeri-sel data-kategori={c.item.category}>
+              <figure class="galeri__plat">
+                <a class="galeri__buka" href={src} data-galeri-buka>
+                  <img
+                    class="galeri__img"
+                    src={src}
+                    alt={c.alt}
+                    width={c.item.media.width ?? undefined}
+                    height={c.item.media.height ?? undefined}
+                    loading={i < EAGER ? "eager" : "lazy"}
+                    decoding="async"
+                  />
+                </a>
+                {(caption || model.showFilter) && (
+                  <figcaption class="plat__strip spec">
+                    {model.showFilter && <span class="label-unit" data-galeri-label>{label(c.item.category)}</span>}
+                    {caption && <span data-galeri-caption>{caption}</span>}
+                  </figcaption>
+                )}
+              </figure>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  </section>
+
+  <dialog
+    class="lightbox"
+    aria-label={t(locale, "gallery.dialog")}
+    data-lightbox
+    data-lenis-prevent
+    data-hitung={t(locale, "gallery.count")}
+  >
+    <div class="lightbox__isi">
+      <figure class="lightbox__figur">
+        <div class="lightbox__bingkai">
+          <img class="lightbox__img" alt="" data-lightbox-img />
+        </div>
+        <figcaption class="lightbox__strip spec">
+          <span class="label-unit" data-lightbox-label hidden></span>
+          <span data-lightbox-caption></span>
+          <span class="lightbox__hitung" data-lightbox-hitung aria-live="polite"></span>
+        </figcaption>
+      </figure>
+      <div class="lightbox__kontrol">
+        <button type="button" class="lightbox__tombol" aria-label={t(locale, "gallery.prev")} data-lightbox-prev>
+          <Icon name="prev" />
+        </button>
+        <button type="button" class="lightbox__tombol" aria-label={t(locale, "gallery.next")} data-lightbox-next>
+          <Icon name="next" />
+        </button>
+        <button type="button" class="lightbox__tombol lightbox__tutup" aria-label={t(locale, "gallery.close")} data-lightbox-tutup>
+          <Icon name="close" />
+        </button>
+      </div>
+    </div>
+  </dialog>
+  <script>
+    import "../scripts/lightbox.ts";
+  </script>
+</Page>

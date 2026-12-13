@@ -1,0 +1,52 @@
+---
+import type { PageShell } from "@sbi/core";
+import type { Locale } from "@sbi/shared";
+import CtaSection from "../components/CtaSection.astro";
+import Footer from "../components/Footer.astro";
+import Nav from "../components/Nav.astro";
+import { contactLinks } from "../lib/contact-links";
+import { navPresence } from "../lib/nav";
+import Base from "./Base.astro";
+
+/**
+ * Inner public page: Base, header, main, the closing band (optional) and the footer, all fed by
+ * the page's PageShell (one D1 batch per page, see packages/core/src/public-service.ts).
+ */
+interface Props {
+  locale: Locale;
+  /** Page name; the browser title becomes "{title} | {company}" unless `metaTitle` is set. */
+  title: string;
+  metaTitle?: string | null;
+  description?: string | null;
+  /** Locale-free path, e.g. "/armada" or "/layanan/sewa-tongkang" (hreflang and language switch). */
+  path: string;
+  shell: PageShell;
+  closingBand?: boolean;
+  contactBar?: boolean;
+}
+
+const { locale, title, metaTitle, description, path, shell, closingBand = true, contactBar = true } = Astro.props;
+const settings = shell.settings;
+const companyName = settings?.companyName?.trim() || "PT Srikandi Batanghari Indonesia";
+const links = contactLinks({ whatsapp: settings?.whatsapp ?? null, email: settings?.email ?? null }, locale);
+const presence = navPresence(shell, links);
+const pageTitle = metaTitle?.trim() || `${title} | ${companyName}`;
+const pageDescription = description?.trim() || settings?.seoDescription?.trim() || settings?.tagline?.trim() || undefined;
+---
+<Base locale={locale} title={pageTitle} description={pageDescription} path={path}>
+  <Nav locale={locale} path={path} whatsapp={links.whatsapp} mailto={links.mailto} presence={presence} />
+  <main id="isi" tabindex="-1">
+    <slot />
+    {closingBand && <CtaSection locale={locale} whatsapp={links.whatsapp} mailto={links.mailto} />}
+  </main>
+  <Footer
+    locale={locale}
+    path={path}
+    settings={settings}
+    services={shell.services}
+    whatsapp={links.whatsapp}
+    mailto={links.mailto}
+    presence={presence}
+    contactBar={contactBar}
+  />
+</Base>

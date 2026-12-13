@@ -22,7 +22,7 @@ const { locale, whatsapp, mailto } = Astro.props;
         <p class="lead">{t(locale, "home.cta.body")}</p>
         <div class="hero__aksi">
           {whatsapp && (
-            <a class="tombol tombol--putih" href={whatsapp} rel="noopener" target="_blank">
+            <a class="tombol tombol--putih" href={whatsapp} rel="noopener noreferrer" target="_blank">
               <Icon name="chat" />
               {t(locale, "cta.whatsapp")}
             </a>

@@ -1,0 +1,82 @@
+---
+import type { ContactPageData } from "@sbi/core";
+import type { Locale } from "@sbi/shared";
+import AreasSection from "../components/AreasSection.astro";
+import Icon from "../components/Icon.astro";
+import PageBand from "../components/PageBand.astro";
+import { t } from "../i18n/ui";
+import Page from "../layouts/Page.astro";
+import { contactLinks, displayWhatsApp } from "../lib/contact-links";
+
+/**
+ * Kontak (direction.md 5.6, spec 6): WhatsApp and email only, no form. Each plate appears only for
+ * a usable value (an invalid number hides the WhatsApp plate, never a broken link). Address and
+ * phone only when filled in Company Settings; service areas as the static list. No mobile contact
+ * bar here (the buttons on the page are already large) and no closing band (it would repeat them).
+ */
+interface Props {
+  locale: Locale;
+  data: ContactPageData;
+}
+
+const { locale, data } = Astro.props;
+const settings = data.settings;
+const companyName = settings?.companyName?.trim() || "PT Srikandi Batanghari Indonesia";
+const tagline = settings?.tagline?.trim();
+const links = contactLinks({ whatsapp: settings?.whatsapp ?? null, email: settings?.email ?? null }, locale);
+const waText = links.whatsapp ? displayWhatsApp(settings?.whatsapp ?? null) : null;
+const email = links.mailto ? links.mailto.slice("mailto:".length) : null;
+const phone = settings?.phone?.trim();
+const address = settings?.address?.trim();
+---
+<Page locale={locale} title={t(locale, "page.contact")} path="/kontak" shell={data} closingBand={false} contactBar={false}>
+  <PageBand title={t(locale, "page.contact")} lead={companyName} note={tagline} />
+  {(links.whatsapp || links.mailto) && (
+    <section class="bagian permukaan-kapur" aria-labelledby="halaman-judul">
+      <ul class="kontainer kontak">
+        {links.whatsapp && waText && (
+          <li class="plat-kontak">
+            <h2 class="spec plat-kontak__jenis">{t(locale, "contact.whatsapp")}</h2>
+            <p class="plat-kontak__nilai">{waText}</p>
+            <a class="tombol tombol--hijau" href={links.whatsapp} rel="noopener noreferrer" target="_blank">
+              <Icon name="chat" />
+              {t(locale, "contact.whatsapp.cta")}
+            </a>
+          </li>
+        )}
+        {links.mailto && email && (
+          <li class="plat-kontak">
+            <h2 class="spec plat-kontak__jenis">{t(locale, "contact.email")}</h2>
+            <p class="plat-kontak__nilai plat-kontak__nilai--email">{email}</p>
+            <a class="tombol tombol--hijau" href={links.mailto}>
+              <Icon name="mail" />
+              {t(locale, "cta.email")}
+            </a>
+          </li>
+        )}
+      </ul>
+    </section>
+  )}
+  {(phone || address) && (
+    <section class="bagian permukaan-kapur-2" aria-labelledby="kantor-judul">
+      <div class="kontainer">
+        <h2 id="kantor-judul" class="judul-bagian">{t(locale, "contact.office")}</h2>
+        <dl class="legal kantor">
+          {address && (
+            <div>
+              <dt>{t(locale, "contact.address")}</dt>
+              <dd><address>{address}</address></dd>
+            </div>
+          )}
+          {phone && (
+            <div>
+              <dt>{t(locale, "contact.phone")}</dt>
+              <dd class="spec">{phone}</dd>
+            </div>
+          )}
+        </dl>
+      </div>
+    </section>
+  )}
+  <AreasSection locale={locale} areas={data.areas} animate={false} surface={phone || address ? "kapur" : "kapur-2"} />
+</Page>
