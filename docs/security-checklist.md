@@ -103,7 +103,7 @@ Admin (`/admin*`): sama, ditambah tiga direktif gaya:
 | Sumber | Alasan |
 |---|---|
 | `default-src 'self'` | Dasar: semua yang tidak disebut hanya dari origin sendiri. |
-| `script-src 'self'` | Hasil build admin (Vite) hanya berisi `<script type="module" src>` eksternal (dicek di `apps/web/public/admin/index.html`). Halaman publik saat ini tanpa script. Tanpa `unsafe-eval`, tanpa `unsafe-inline`, tanpa hash/nonce. |
+| `script-src 'self'` | Hasil build admin (Vite) hanya berisi `<script type="module" src>` eksternal (dicek di `apps/web/public/admin/index.html`). Halaman publik: hanya dua modul eksternal `/_astro/*.js` (ClientRouter dan skrip animasi; Task 16, bagian 6.1). Tanpa `unsafe-eval`, tanpa `unsafe-inline`, tanpa hash/nonce. |
 | `style-src 'self'` | CSS Tailwind admin eksternal. Publik: `build.inlineStylesheets: "never"` di `astro.config.ts` memaksa CSS Astro menjadi file `/_astro/*.css`. Perubahan gaya lewat JS CSSOM (`el.style.x = ...`, yang dipakai GSAP) tidak dibatasi CSP. |
 | Admin: `style-src-elem 'self' 'unsafe-inline'` | **Kompromi.** Tiptap/ProseMirror menyisipkan elemen `<style>` saat editor dibuat (`injectCSS` bawaan; terlihat di build: `createStyleTag`, `injectNonce`). Tanpa ini gaya dasar editor diblokir. Dibatasi pada **elemen** `<style>` dan hanya di `/admin`. |
 | Admin: `style-src-attr 'none'` | Atribut `style="..."` inline tidak diizinkan (terverifikasi: tidak ada di admin). |
@@ -143,7 +143,7 @@ Build `pnpm build`, lalu `wrangler dev -c apps/web/dist/server/wrangler.json --l
 - Elemen `<style>` Tiptap terpasang di admin; `/admin/` tidak punya `[style]` inline.
 - Header tiap jalur (`/`, `/en/`, `/admin/`, `/admin/login`, `/api/health`, `/nope`, `/admin/nope.js` 404, `/admin/index.html` 307, `/api/auth/google` 302) diperiksa dengan `curl -i`.
 
-Temuan: halaman 404 bawaan Astro (belum ada `404.astro`) memuat `<style>` inline, sehingga tampil tanpa gaya di bawah CSP. Aman, dan akan diganti halaman 404 bertema di Task 16 (lihat bagian 6).
+Temuan: halaman 404 bawaan Astro (belum ada `404.astro`) memuat `<style>` inline, sehingga tampil tanpa gaya di bawah CSP. Aman, dan akan diganti halaman 404 bertema di Task 16 (lihat bagian 6). **Selesai di Task 16:** `404.astro` dan `500.astro` bertema (lihat 6.1).
 
 ### 2.4 `astro dev` tidak memakai header ini
 
@@ -202,3 +202,18 @@ Task 16 membangun ulang halaman publik. Pengaturan build sudah memaksa semuanya 
 6. **Halaman 404 dan 500 bertema** (`src/pages/404.astro`, `500.astro`) memakai layout `Base` dengan CSS eksternal; 404 bawaan Astro saat ini memuat `<style>` inline (tampil tanpa gaya).
 7. **Embed pihak ketiga** (peta, video, WhatsApp widget, analitik): tidak ada di Phase 1. Tambahan apa pun memerlukan perubahan `frame-src`/`script-src`/`connect-src` di `security-headers.ts` beserta tes `the rest of the public policy is exact`.
 8. Setelah selesai, pastikan tes `apps/web/src/security-headers.test.ts` dan `router.test.ts` tetap hijau tanpa kelonggaran baru; kalau terpaksa melonggarkan, catat di bagian 3 dokumen ini.
+
+### 6.1 Hasil verifikasi Task 16 (13 Des 2026)
+
+Build nyata (`pnpm build`), `wrangler dev -c apps/web/dist/server/wrangler.json --local --persist-to .wrangler/state` (lokal saja), Chrome lewat panel peramban dan Chrome headless via DevTools Protocol. **CSP tidak diubah**; `security-headers.test.ts` dan `router.test.ts` tetap hijau tanpa kelonggaran.
+
+| Butir | Hasil |
+|---|---|
+| 1. Skrip/gaya inline | `curl -s / \| grep -o '<script[^>]*>\|<style\| style="'` pada `/`, `/en/`, 404, dan 500: hanya dua `<script type="module" src="/_astro/...">` (ClientRouter dan `scripts/animations.ts`), nol `<style>`, nol atribut `style`. Tidak ada `is:inline`, `define:vars`, `set:html`, `client:*`, atau `transition:*`. |
+| 2. GSAP + ScrollTrigger + SplitText + Lenis | Paket npm dibundel menjadi chunk `/_astro/` dan diimpor dinamis setelah paint pertama; tanpa CDN, tanpa `unsafe-eval`. Semua gaya lewat CSSOM (`gsap.set/to`, `el.style.x`) atau Web Animations API. Konsol nol pelanggaran setelah: muat awal dan animasi hero, scroll seluruh halaman (A2-A6, parallax), menu ponsel, enam navigasi klien berturut-turut. Catatan: ScrollTrigger berisi `document.body.setAttribute("style", "")` saat inisialisasi (bila `<body>` tanpa atribut style); di Chrome hal itu tidak memunculkan laporan pada halaman ini, sedangkan probe `setAttribute('style', ...)` buatan sendiri di halaman yang sama **dilaporkan dan diblokir** (bukti bahwa pendengar dan konsol memang menangkap pelanggaran). Jangan memakai `pin` atau `Flip` tanpa memeriksa ulang (keduanya memakai `setAttribute("style")`). Dengan `prefers-reduced-motion: reduce` (diemulasikan via CDP `Emulation.setEmulatedMedia`) chunk GSAP dan Lenis sama sekali tidak dimuat. |
+| 3. View transitions | Astro 7.5: komponen `<ClientRouter />` dari `astro:transitions`. Skripnya modul terbundel; gaya route announcer ikut CSS eksternal. Router hanya menyisipkan `<script type="module" src="data:...">` bila ada modul inline di halaman (tidak ada di sini, dan `data:` memang diblokir `script-src 'self'`). Direktif `transition:*` tidak dipakai. Animasi bawaan view transition dimatikan di CSS; tirai A7 (220 ms + 280 ms) memakai Web Animations API. Enam navigasi saklar bahasa: `astro:before-preparation` ke `astro:after-swap` sekitar 235 ms, jumlah callback `requestAnimationFrame` per detik sama sebelum dan sesudah (tidak ada loop ganda), nol pelanggaran CSP. |
+| 4. Font | `@fontsource` (latin, woff2) keluar sebagai file `/_astro/*.woff2` ber-hash; `assetsInlineLimit: 0` mencegah `data:`. Tanpa Google Fonts. Paket juga mengeluarkan berkas `.woff` cadangan yang tidak diminta peramban modern. |
+| 5. Gambar | Foto dan logo klien dari `mediaUrl()` (lokal `/api/dev-media/...`, produksi `MEDIA_BASE_URL`); grain PNG dan logo-mask SVG sebagai file `/_astro/`; favicon `/favicon.svg` (aset statis, CSP SVG dari `_headers`). Tidak ada origin gambar baru. |
+| 6. 404 dan 500 | `src/pages/404.astro` (status 404) dan `500.astro` (status 500; diuji dengan instans `wrangler dev` kedua berbasis D1 kosong sehingga `getHome` gagal) memakai layout `Base` dengan CSS eksternal, tanpa akses D1. Data Beranda kini dibaca di frontmatter halaman (sebelum streaming), sehingga galat D1 menjadi halaman 500 bertema, bukan respons yang terputus. |
+| 7. Embed pihak ketiga | Tidak ada. |
+| 8. Header | `curl -I http://localhost:8787/` dan `/tidak-ada` tetap membawa `Content-Security-Policy` yang sama persis. |

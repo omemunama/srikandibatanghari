@@ -554,3 +554,19 @@ Pemilik menyetujui arah ini dengan keputusan berikut. Bila ada konflik dengan ba
 8. **Smooth scroll (Lenis): DIPAKAI** (mengubah bagian 8 dan 12 butir 8). Syarat implementasi: tidak berjalan bila `prefers-reduced-motion: reduce`; di layar sentuh tetap memakai scroll bawaan (jangan aktifkan `syncTouch`); terintegrasi dengan ScrollTrigger (`lenis.on('scroll', ScrollTrigger.update)` dan ticker GSAP), tautan jangkar dan fokus keyboard tetap bekerja, dan anggaran performa bagian 11 tetap dipenuhi (ukuran Lenis dihitung).
 9. **Tirai pindah halaman: total waktu tambahan sekitar 0,5 detik** (bukan 0,9 detik). Masuk sekitar 220 ms, keluar sekitar 280 ms; semua aturan pengecualian A7 tetap.
 10. Teks "Tentang Kami" dan deskripsi layanan: pemilik akan menulis teks aslinya; seed tetap satu kalimat per item.
+
+## 14. Catatan implementasi Task 16 (2026-12-13)
+
+Penyesuaian kecil saat membangun template. Tidak ada perubahan warna, font, atau aturan foto; semuanya masih dalam ruang "angka boleh disetel" di awal dokumen. Bila pemilik tidak setuju, masing-masing mudah dikembalikan.
+
+1. **Lebar kolom judul hero:** kolom 1-7 membuat tagline English 92 px menjadi lima baris. Kolom teks hero dilebarkan menjadi sekitar kolom 1-9 (`max-width: 58rem`) agar tetap paling banyak empat baris (bagian 2.2 dan 4). Kalimat area tetap 40ch.
+2. **Jembatan foto hero:** sumbernya foto dari dua item Armada pertama yang punya foto (tidak ada field CMS khusus hero). Foto pertama memakai preset `lebar`, foto kedua `standar` (preset ditentukan per penempatan, bukan per foto; ini menyelesaikan konflik `foto7` antara tabel 3.4 dan bagian 4). Di seed, foto tongkang adalah `foto4`.
+3. **Teks alternatif foto Armada:** jenis konten Armada tidak punya field alt; template memakai "{kategori}: {nama}" (data, bukan karangan). Strip keterangan plat Armada hanya berisi label kategori (nama sudah ada di sebelahnya).
+4. **A3 dengan parallax:** bila A4 berjalan pada foto itu, skala tetap 1,06 (tanpa tween ke 1) agar parallax punya ruang; tanpa A4, skala turun 1,06 ke 1.
+5. **A7, A8, A9, A10** dijalankan dengan CSS transition atau Web Animations API (durasi dan easing sama dengan tabel 8.2), bukan GSAP, agar bekerja sebelum GSAP termuat. Halaman tujuan diambil bersamaan dengan tirai masuk (bukan sesudahnya); waktu tambahan tetap sekitar 0,5 detik (220 ms masuk, 280 ms keluar).
+6. **Di bawah 1024 px** semua tata letak memakai versi ponsel (satu kolom; Klien dua kolom). Tidak ada tata letak tablet tersendiri.
+7. **Ikon tombol WhatsApp:** ikon gelembung percakapan generik, bukan logo WhatsApp.
+8. **Pesan awal WhatsApp umum** mengikuti rencana Task 17 ("Halo PT Srikandi Batanghari Indonesia, saya ingin bertanya tentang layanan Anda." / "Hello PT Srikandi Batanghari Indonesia, I would like to ask about your services."), sedikit berbeda dari kalimat di 5.6. Pesan per armada mengikuti 5.4.
+9. **Logo di header dan footer:** salinan `logo.svg` dengan presisi koordinat dibulatkan (25 KB, bukan 65 KB) dipakai sebagai CSS `mask` sehingga warnanya mengikuti `currentColor`.
+10. **Font cadangan:** metrik dihitung terhadap Georgia (untuk Marcellus) dan Arial (untuk Barlow dan Barlow Semi Condensed) dengan data `@capsizecss/metrics`.
+11. **Ikon Industri:** field "Ikon (nama)" di admin menerima nama `tambang`/`mining`, `kebun`/`plantation`, `dagang`/`trade`/`distribusi`, `truk`/`truck`, `tongkang`/`barge`. Nama lain atau kosong: tanpa ikon.
