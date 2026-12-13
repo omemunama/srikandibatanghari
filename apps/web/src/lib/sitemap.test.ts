@@ -95,13 +95,21 @@ describe("sitemap endpoint", () => {
     await addService("draft-rahasia", "draft");
   });
 
-  it("is XML, lists the published slug in both languages and never the draft", async () => {
+  it("serves XML that lists the published slug in both languages", async () => {
     const res = await call("http://localhost:4321/sitemap.xml");
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toMatch(/^application\/xml/);
     const body = await res.text();
     expect(body).toContain("/layanan/terbit</loc>");
     expect(body).toContain("/en/layanan/terbit</loc>");
+  });
+
+  // A real draft row in D1 ("draft-rahasia", seeded in beforeEach): the endpoint must leave it out.
+  it("sitemap never contains a draft slug", async () => {
+    const draft = await db().query.service.findFirst({ where: (t, { eq }) => eq(t.slug, "draft-rahasia") });
+    expect(draft?.status).toBe("draft");
+    const body = await (await call("http://localhost:4321/sitemap.xml")).text();
+    expect(body).toContain("/layanan/terbit</loc>");
     expect(body).not.toContain("draft-rahasia");
   });
 

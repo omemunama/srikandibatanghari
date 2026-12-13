@@ -170,7 +170,7 @@ export function organizationJsonLd(s: SettingsView | null, origin: string, extra
     "@type": "Organization",
     name: trimmed(s?.companyName) || DEFAULT_COMPANY_NAME,
     url: `${base}/`,
-    logo: trimmed(extra.logoUrl) && absoluteUrl(base, trimmed(extra.logoUrl)),
+    logo: trimmed(extra.logoUrl) ? absoluteUrl(base, trimmed(extra.logoUrl)) : "",
     description: trimmed(s?.seoDescription),
     slogan: trimmed(s?.tagline),
     email: mail,

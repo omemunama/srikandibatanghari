@@ -131,7 +131,7 @@ describe("sitemapPaths", () => {
   const all = { about: true, services: true, fleet: true, gallery: true, contact: true };
   const none = { about: false, services: false, fleet: false, gallery: false, contact: false };
 
-  it("sitemap never contains a draft slug (built from the published slugs only)", () => {
+  it("lists the services it is given, and only those", () => {
     const published = ["sewa-tongkang"]; // what listPublishedSlugs returns; the draft is not in it
     const xml = buildSitemap(sitemapPaths(published, all), ORIGIN);
     expect(xml).toContain("/layanan/sewa-tongkang</loc>");
