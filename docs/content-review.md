@@ -27,7 +27,7 @@ Sebelas nama klien masuk sebagai **disembunyikan** (draf). Sebelum ditampilkan, 
 - **Terjemahan nama industri** ("Pertambangan", "Perkebunan", "Perdagangan dan Distribusi Komoditas") adalah usulan dari "Mining", "Plantation", dan "Perdagangan dan Distribusi Komoditas" di data pemilik.
 - **Nama perusahaan** ditulis "PT Srikandi Batanghari Indonesia" (huruf kapital di awal kata), sesuai keputusan pemilik 13 Des 2026.
 - **Area layanan:** data hanya memuat nama. Kolom provinsi dikosongkan. Menurut pemilik (13 Des 2026) Kalimantan adalah pulau, jadi tipenya "Pulau" (tampil "Pulau" di situs ID dan "Island" di situs EN); Jambi, Palembang, dan Pekanbaru tetap bertipe "Kota" sebagai nilai awal. Ubah di menu Area Layanan bila perlu.
-- **Tentang Kami, visi, dan misi** adalah teks dari pemilik sendiri (12-13 Des 2026), dipakai persis seperti yang diberikan. **Terjemahan English-nya adalah terjemahan draf dari asisten — perlu ditinjau pemilik** (diterjemahkan apa adanya tanpa menambah atau melunakkan klaim; semboyan "Your Trusted Partner in Mining, Transportation & Logistics" tidak diubah). Misi disimpan satu poin per baris dan tampil sebagai daftar di situs.
+- **Tentang Kami, visi, dan misi** adalah teks dari pemilik sendiri (12-13 Des 2026), dipakai persis seperti yang diberikan. **Teks English-nya juga dari pemilik sendiri (versi final, 13 Des 2026)**, dipakai persis; semboyan "Your Trusted Partner in Mining, Transportation & Logistics" tidak diubah. Misi disimpan satu poin per baris dan tampil sebagai daftar di situs.
 - **Armada:** kolom spesifikasi dikosongkan karena pemilik hanya memberi model dan jumlah. Hanya dump truck LGMG MT50 (4 unit) dan tongkang (1 unit) yang ditampilkan, sesuai keputusan pemilik. Ekskavator Zoomlion dan kapal tunda milik perusahaan sengaja tidak dimasukkan sebagai item armada; keduanya muncul di foto Galeri saja. Tulisan "TIANA BS 01" di foto tongkang tidak dipakai sebagai nama karena belum dikonfirmasi.
 - **Foto 6** (dump truck sedang dimuat) tampilannya mirip foto brosur pabrikan. Pemilik menyatakan unit itu milik perusahaan; mohon pastikan sekali lagi sebelum dipajang di Galeri.
 - **Di situs produksi belum ada foto sama sekali** sampai diunggah lewat admin (pemilih foto di Galeri, Armada, dan Layanan). Foto yang ada di folder `assets/` hanya dipakai pada database lokal pengembang.
@@ -60,7 +60,7 @@ Bagian yang datanya kosong tidak ditampilkan di situs publik. Tidak ada teks pen
 
 Semua item di bawah, kecuali Pengaturan Perusahaan dan Tentang Kami, berstatus **draf** dan **belum terlihat** oleh pengunjung. Isian English yang kosong akan memakai teks Indonesia.
 
-**Penting: Pengaturan Perusahaan dan Tentang Kami tidak punya status draf.** Begitu halaman publik menampilkannya, isinya langsung tayang. Karena itu keduanya hanya berisi fakta dari data pemilik (nama, tagline, WhatsApp, email) dan teks Tentang Kami, visi, serta misi yang ditulis pemilik sendiri (12-13 Des 2026; versi English-nya terjemahan draf dari asisten, perlu ditinjau pemilik). Tinjau deskripsi SEO dan terjemahan English sebelum situs diumumkan.
+**Penting: Pengaturan Perusahaan dan Tentang Kami tidak punya status draf.** Begitu halaman publik menampilkannya, isinya langsung tayang. Karena itu keduanya hanya berisi fakta dari data pemilik (nama, tagline, WhatsApp, email) dan teks Tentang Kami, visi, serta misi yang ditulis pemilik sendiri (12-13 Des 2026; versi English-nya juga dari pemilik, final 13 Des 2026). Tinjau deskripsi SEO dan terjemahan English lainnya sebelum situs diumumkan.
 
 ### Pengaturan Perusahaan (langsung tayang, tanpa status)
 
@@ -76,7 +76,7 @@ Semua item di bawah, kecuali Pengaturan Perusahaan dan Tentang Kami, berstatus *
 
 ### Tentang Kami, visi, dan misi (langsung tayang, tanpa status)
 
-Teks ID di bawah adalah teks dari pemilik sendiri (12-13 Des 2026), dipakai persis. Teks EN adalah **terjemahan draf dari asisten — perlu ditinjau pemilik**.
+Teks ID dan EN di bawah adalah teks dari pemilik sendiri (ID 12-13 Des 2026; EN final 13 Des 2026), dipakai persis.
 
 **ID** - judul: Tentang Kami
 
@@ -92,21 +92,19 @@ Teks ID di bawah adalah teks dari pemilik sendiri (12-13 Des 2026), dipakai pers
   - Menyediakan armada yang terawat dan siap operasi.
   - Menjaga ketepatan waktu dan keterbukaan biaya.
 
-**EN** (terjemahan draf dari asisten — perlu ditinjau pemilik) - judul: About Us
+**EN** (teks final dari pemilik, 13 Des 2026) - judul: About Us
 
-> PT Srikandi Batanghari Indonesia is a transportation and logistics services company that serves the transportation needs of the mining, plantation, and commodity trading and distribution industries.
+> PT Srikandi Batanghari Indonesia is a transportation and logistics company serving the haulage needs of the mining, plantation, and commodity trading and distribution industries.
 >
-> We provide expedition and transportation services, truck and transport fleet rental, and barge rental for river transportation. Our fleet consists of LGMG MT50 mining dump trucks and barges, with service areas in Kalimantan, Jambi, Palembang, and Pekanbaru.
+> We provide freight and haulage, truck and fleet rental, and barge charter for river transport. Our fleet consists of LGMG MT50 mining dump trucks and a barge, serving Kalimantan, Jambi, Palembang and Pekanbaru.
 >
-> In line with our motto, Your Trusted Partner in Mining, Transportation & Logistics, we are committed to being a reliable partner for every client.
+> True to our motto, Your Trusted Partner in Mining, Transportation & Logistics, we are committed to being a dependable partner for every client.
 
-- Vision: To become a trusted transportation and logistics partner for the mining, plantation, and commodity industries in Sumatra and Kalimantan.
+- Vision: To be the trusted transportation and logistics partner for the mining, plantation and commodity industries in Sumatra and Kalimantan.
 - Mission:
   - Put work safety first in every operation.
   - Provide a well-maintained fleet that is ready to operate.
-  - Maintain punctuality and cost transparency.
-
-Catatan terjemahan: kalimat "Armada kami terdiri dari dump truck tambang LGMG MT50 dan tongkang" diterjemahkan apa adanya ("Our fleet consists of ..."); pemilik juga memiliki ekskavator dan kapal tunda yang tidak disebut di kalimat itu. "Keterbukaan biaya" diterjemahkan "cost transparency", dan "terpercaya" pada visi menjadi "trusted".
+  - Keep schedules on time and costs transparent.
 
 ### Layanan (draf)
 

@@ -41,22 +41,22 @@ const OWNER_MISSION_ID = [
   'Menyediakan armada yang terawat dan siap operasi.',
   'Menjaga ketepatan waktu dan keterbukaan biaya.',
 ]
-/** The assistant's draft English translation of the owner's text: literal, nothing added or softened. Owner to review. */
+/** The owner's own final English text (2026-12-13), verbatim; do not edit the wording. */
 const OWNER_ABOUT_EN = [
-  'PT Srikandi Batanghari Indonesia is a transportation and logistics services company that serves the transportation needs of the mining, plantation, and commodity trading and distribution industries.',
-  'We provide expedition and transportation services, truck and transport fleet rental, and barge rental for river transportation. Our fleet consists of LGMG MT50 mining dump trucks and barges, with service areas in Kalimantan, Jambi, Palembang, and Pekanbaru.',
-  'In line with our motto, Your Trusted Partner in Mining, Transportation &amp; Logistics, we are committed to being a reliable partner for every client.',
+  'PT Srikandi Batanghari Indonesia is a transportation and logistics company serving the haulage needs of the mining, plantation, and commodity trading and distribution industries.',
+  'We provide freight and haulage, truck and fleet rental, and barge charter for river transport. Our fleet consists of LGMG MT50 mining dump trucks and a barge, serving Kalimantan, Jambi, Palembang and Pekanbaru.',
+  'True to our motto, Your Trusted Partner in Mining, Transportation &amp; Logistics, we are committed to being a dependable partner for every client.',
 ]
-const OWNER_VISION_EN = 'To become a trusted transportation and logistics partner for the mining, plantation, and commodity industries in Sumatra and Kalimantan.'
+const OWNER_VISION_EN = 'To be the trusted transportation and logistics partner for the mining, plantation and commodity industries in Sumatra and Kalimantan.'
 const OWNER_MISSION_EN = [
   'Put work safety first in every operation.',
   'Provide a well-maintained fleet that is ready to operate.',
-  'Maintain punctuality and cost transparency.',
+  'Keep schedules on time and costs transparent.',
 ]
 const html = (paragraphs: string[]) => paragraphs.map((p) => `<p>${p}</p>`).join('')
 
 /**
- * The strings the owner wrote (or the assistant translated word for word): exempt from the
+ * The strings the owner wrote (Indonesian and English, both the owner's own words): exempt from the
  * copy guards below (risky words, no area names, no digits-other-than...), which keep applying to
  * every other seeded string. These are the owner's own words dated 2026-12-13, so they may name
  * "komoditas", the areas, the model and make claims the owner stands behind.
@@ -157,7 +157,7 @@ describe('seedContent (pure data)', () => {
     expect(id.mission.split('\n')).toHaveLength(3)
   })
 
-  it('the English About text is the faithful translation and keeps the motto verbatim', () => {
+  it('the English About text is the owner final English text and keeps the motto verbatim', () => {
     const en = seedContent.about.translations.en
     expect(en.bodyHtml).toBe(html(OWNER_ABOUT_EN))
     expect(en.vision).toBe(OWNER_VISION_EN)

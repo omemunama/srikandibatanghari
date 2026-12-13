@@ -131,16 +131,16 @@ export const seedContent: SeedContent = {
       },
       en: {
         title: 'About Us',
-        // Draft translation by the assistant of the owner's text above: literal, to be reviewed by the owner.
+        // The owner's own final English text (2026-12-13), verbatim.
         bodyHtml:
-          '<p>PT Srikandi Batanghari Indonesia is a transportation and logistics services company that serves the transportation needs of the mining, plantation, and commodity trading and distribution industries.</p>' +
-          '<p>We provide expedition and transportation services, truck and transport fleet rental, and barge rental for river transportation. Our fleet consists of LGMG MT50 mining dump trucks and barges, with service areas in Kalimantan, Jambi, Palembang, and Pekanbaru.</p>' +
-          '<p>In line with our motto, Your Trusted Partner in Mining, Transportation &amp; Logistics, we are committed to being a reliable partner for every client.</p>',
-        vision: 'To become a trusted transportation and logistics partner for the mining, plantation, and commodity industries in Sumatra and Kalimantan.',
+          '<p>PT Srikandi Batanghari Indonesia is a transportation and logistics company serving the haulage needs of the mining, plantation, and commodity trading and distribution industries.</p>' +
+          '<p>We provide freight and haulage, truck and fleet rental, and barge charter for river transport. Our fleet consists of LGMG MT50 mining dump trucks and a barge, serving Kalimantan, Jambi, Palembang and Pekanbaru.</p>' +
+          '<p>True to our motto, Your Trusted Partner in Mining, Transportation &amp; Logistics, we are committed to being a dependable partner for every client.</p>',
+        vision: 'To be the trusted transportation and logistics partner for the mining, plantation and commodity industries in Sumatra and Kalimantan.',
         mission: [
           'Put work safety first in every operation.',
           'Provide a well-maintained fleet that is ready to operate.',
-          'Maintain punctuality and cost transparency.',
+          'Keep schedules on time and costs transparent.',
         ].join('\n'),
       },
     },
