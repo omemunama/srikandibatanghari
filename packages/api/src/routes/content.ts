@@ -10,6 +10,7 @@ import {
 } from '@sbi/core'
 import { Hono, type Context } from 'hono'
 import type { Env } from '../env'
+import { capBody } from './cap-body'
 
 type AppEnv = { Bindings: Env; Variables: { adminEmail: string } }
 type Ctx = Context<AppEnv>
@@ -28,11 +29,11 @@ async function readJson(c: Ctx): Promise<{ value: unknown } | { error: Response 
   }
   const declared = Number(c.req.header('Content-Length') ?? 0)
   if (declared > MAX_BODY_BYTES) return { error: json(c, { error: { code: 'payload_too_large' } }, 413) }
-  const text = await c.req.text()
-  if (text.length > MAX_BODY_BYTES) return { error: json(c, { error: { code: 'payload_too_large' } }, 413) }
+  const capped = capBody(c.req.raw.body ?? new Blob([]).stream(), MAX_BODY_BYTES)
   try {
-    return { value: JSON.parse(text) }
+    return { value: await new Response(capped.stream).json() }
   } catch {
+    if (capped.exceeded()) return { error: json(c, { error: { code: 'payload_too_large' } }, 413) }
     return { error: json(c, { error: { code: 'bad_json' } }, 400) }
   }
 }

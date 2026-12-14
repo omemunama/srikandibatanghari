@@ -1,14 +1,5 @@
-import { sanitizeRichText } from "@sbi/core/sanitize";
-
-/** Visible text of a Tiptap field, without tags and no-break spaces. */
-function textOf(html: string): string {
-  return html.replace(/<[^>]*>/g, "").replace(/&nbsp;|&#160;| /g, " ").trim();
-}
-
-/** True when a rich-text field has visible text (an empty editor saves "<p></p>"). */
-export function hasRichText(html: string | null | undefined): boolean {
-  return typeof html === "string" && textOf(html) !== "";
-}
+import { hasRichText, sanitizeRichText } from "@sbi/core/sanitize";
+export { hasRichText };
 
 /**
  * HTML for `set:html` in element-body position only (never in an attribute or <meta>). The admin

@@ -322,6 +322,15 @@ describe('Pengaturan Perusahaan: unsaved input and stale data', () => {
     expect(api.callsTo('GET', '/api/admin/settings')).toHaveLength(1)
   })
 
+  it('does not offer stale settings for editing when the initial refresh fails', async () => {
+    const api = setup(saved())
+    api.override('GET /api/admin/settings', () => json({ error: { code: 'forbidden' } }, 403))
+    const { client } = renderApp('/pengaturan')
+    client.setQueryData(singletonKey('settings'), saved())
+    expect(await screen.findByRole('button', { name: 'Coba lagi' })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Nama perusahaan/)).not.toBeInTheDocument()
+  })
+
   it('keeps the form when a later background refetch fails', async () => {
     const api = setup(saved())
     const client = createQueryClient()

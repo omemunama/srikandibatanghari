@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { MAX_UPLOAD_BYTES } from '@sbi/shared'
 import { apiFetch } from '@/api/client'
@@ -20,6 +20,12 @@ export type MediaItem = {
 }
 
 export const MEDIA_KEY = ['media'] as const
+
+const UPLOAD_KEY = ['media', 'upload'] as const
+
+export function useMediaUploading() {
+  return useIsMutating({ mutationKey: UPLOAD_KEY }) > 0
+}
 
 type Props = {
   id: string
@@ -74,6 +80,7 @@ export function MediaPicker({ id, labelledBy, value, onChange, invalid, describe
   const selected = value === null ? undefined : library.data?.find((m) => m.id === value)
 
   const upload = useMutation({
+    mutationKey: UPLOAD_KEY,
     mutationFn: async (file: File) => {
       const blob = await prepare(file)
       const body = new FormData()
@@ -101,7 +108,7 @@ export function MediaPicker({ id, labelledBy, value, onChange, invalid, describe
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <Button type="button" variant="outline" size="sm" disabled={upload.isPending} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             Pilih dari pustaka
           </Button>
           <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-border bg-card px-3 text-sm font-medium focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring hover:bg-muted has-[:disabled]:opacity-50">
@@ -119,7 +126,7 @@ export function MediaPicker({ id, labelledBy, value, onChange, invalid, describe
             />
           </label>
           {value !== null && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
+            <Button type="button" variant="ghost" size="sm" disabled={upload.isPending} onClick={() => onChange(null)}>
               Hapus gambar
             </Button>
           )}
@@ -154,6 +161,7 @@ export function MediaPicker({ id, labelledBy, value, onChange, invalid, describe
                 <li key={item.id}>
                   <button
                     type="button"
+                    disabled={upload.isPending}
                     aria-pressed={item.id === value}
                     aria-label={`Pilih gambar ${item.id} (${dimensions(item)})`}
                     onClick={() => {

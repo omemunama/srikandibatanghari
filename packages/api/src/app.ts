@@ -29,7 +29,8 @@ export function createApi(o: ApiOptions = {}): Hono<{ Bindings: Env; Variables: 
 
   app.notFound((c) => c.json({ error: { code: 'not_found' } }, 404))
   app.onError((err, c) => {
-    console.error('api error', err)
+    // Database errors may contain bind parameters, including unpublished content.
+    console.error('api error', err.name)
     return c.json({ error: { code: 'internal' } }, 500)
   })
   return app

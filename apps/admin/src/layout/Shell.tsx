@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useLogout, useSessionExpired } from '@/auth/useSession'
 import { Alert } from '@/components/ui/alert'
@@ -54,7 +55,9 @@ export function Shell({ email }: { email: string }) {
           )}
           {logout.isError && <Alert variant="destructive">Gagal keluar. Coba lagi.</Alert>}
           <main>
-            <Outlet />
+            <Suspense fallback={<p role="status">Memuat…</p>}>
+              <Outlet />
+            </Suspense>
           </main>
         </div>
       </div>

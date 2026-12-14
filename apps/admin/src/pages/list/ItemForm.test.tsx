@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeApi, json, seedItem, seedMedia } from '@/test-fake-api'
 import { renderApp } from '@/test-utils'
 import { kindConfigs, kindMeta, translatableFields } from './kinds'
+import { itemKey } from './queries'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -226,6 +227,14 @@ describe('ItemForm: validation and server errors', () => {
 })
 
 describe('ItemForm: editing a saved item', () => {
+  it('waits for fresh data when reopening a cached item', async () => {
+    setup([ekspedisi()])
+    const { client } = renderApp('/layanan/1')
+    // While the session loads, simulate a previous visit in the same tab.
+    client.setQueryData(itemKey('services', 1), seedItem('services', 1, { slug: 'lama' }))
+    expect(await screen.findByLabelText('Slug (alamat halaman)')).toHaveValue('ekspedisi')
+  })
+
   it('loads the item and sends the complete object on PUT (nothing omitted)', async () => {
     const api = setup([ekspedisi()])
     renderApp('/layanan/1')

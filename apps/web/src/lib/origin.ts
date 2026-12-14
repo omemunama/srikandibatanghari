@@ -16,10 +16,11 @@ export function resolveOrigin(value: string | undefined, opts: { dev: boolean })
   try {
     url = new URL(raw);
   } catch {
-    throw new Error(`APP_ORIGIN is not a valid URL: ${JSON.stringify(raw)}`);
+    throw new Error("APP_ORIGIN is not a valid URL");
   }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error(`APP_ORIGIN must be an http(s) URL: ${JSON.stringify(raw)}`);
+  if ((url.protocol !== "http:" && url.protocol !== "https:") ||
+      url.username || url.password || url.search || url.hash || !/^\/+$/u.test(url.pathname)) {
+    throw new Error("APP_ORIGIN must be an HTTP(S) origin without credentials, path, query or fragment");
   }
-  return raw.replace(/\/+$/, "");
+  return url.origin;
 }

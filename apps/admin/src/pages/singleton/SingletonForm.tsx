@@ -9,7 +9,7 @@ import { Input, Textarea } from '@/components/ui/input'
 import { FieldShell } from '@/fields/FieldShell'
 import { LegalDocsField } from '@/fields/LegalDocsField'
 import { LocaleTabs } from '@/fields/LocaleTabs'
-import { MediaPicker } from '@/fields/MediaPicker'
+import { MediaPicker, useMediaUploading } from '@/fields/MediaPicker'
 import { describeError, fieldMessage } from '@/lib/errors'
 import { flatten, getIn, indonesianResolver, localeOfPath, type FlatError } from '@/lib/formErrors'
 import { useFormDraft } from '@/lib/useFormDraft'
@@ -141,6 +141,7 @@ export function SingletonForm({ kind, item }: Props) {
     }, 0)
   }
 
+  const uploading = useMediaUploading()
   const submitting = useRef(false)
   const save = useMutation({
     mutationFn: async () => {
@@ -191,7 +192,7 @@ export function SingletonForm({ kind, item }: Props) {
   function submit() {
     // A ref, set synchronously: key-repeat Enter or a double click can call this again before
     // React renders `save.isPending`, and each call would otherwise send a duplicate save.
-    if (submitting.current) return
+    if (submitting.current || uploading) return
     submitting.current = true
     form
       .handleSubmit(
@@ -389,6 +390,8 @@ export function SingletonForm({ kind, item }: Props) {
 
   return (
     <form
+      inert={save.isPending}
+      aria-busy={save.isPending}
       noValidate
       aria-labelledby={`${formId}-title`}
       onSubmit={(event) => {
@@ -417,7 +420,7 @@ export function SingletonForm({ kind, item }: Props) {
             <span>
               Formulir ini berisi perubahan yang belum disimpan dari sesi sebelumnya (dipulihkan). Periksa dulu sebelum menyimpan; menyimpan langsung mengubah situs.
             </span>
-            <Button type="button" variant="outline" size="sm" onClick={discardDraft}>
+            <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={discardDraft}>
               Buang perubahan
             </Button>
           </div>
@@ -470,7 +473,7 @@ export function SingletonForm({ kind, item }: Props) {
       )}
 
       <div className="sticky bottom-0 -mx-6 flex flex-wrap items-center gap-3 border-t border-border bg-background/95 px-6 py-3 backdrop-blur">
-        <Button type="submit" disabled={save.isPending} aria-describedby={hintId}>
+        <Button type="submit" disabled={save.isPending || uploading} aria-describedby={hintId}>
           Simpan Perubahan
         </Button>
         <p id={hintId} className="text-sm text-muted-foreground">

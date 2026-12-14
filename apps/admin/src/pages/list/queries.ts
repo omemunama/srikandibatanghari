@@ -16,6 +16,7 @@ export function useItems(kind: ListKind) {
 export function useItem(kind: ListKind, id: number) {
   return useQuery({
     queryKey: itemKey(kind, id),
+    refetchOnMount: 'always',
     queryFn: async () => (await apiFetch<{ item: AdminItem }>(`/api/admin/${kind}/${id}`)).item,
   })
 }

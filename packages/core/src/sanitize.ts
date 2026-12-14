@@ -1,5 +1,10 @@
 import { Parser } from 'htmlparser2'
 
+/** Empty Tiptap paragraphs and non-breaking spaces carry no visible text. */
+export function hasRichText(html: string | null | undefined): boolean {
+  return typeof html === 'string' && html.replace(/<[^<>]*>/g, '').replace(/&nbsp;|&#160;|\u00a0/g, ' ').trim() !== ''
+}
+
 /**
  * Server-side sanitiser for Tiptap HTML (spec section 9).
  *

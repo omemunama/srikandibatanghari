@@ -17,8 +17,8 @@ export function SingletonPage({ kind }: { kind: SingletonKind }) {
   const query = useSingleton(kind)
   const [loaded, setLoaded] = useState<SingletonItem | null>(null)
 
-  // Render-time latch: the first moment there is data and no fetch in flight.
-  if (loaded === null && query.data !== undefined && !query.isFetching) setLoaded(query.data)
+  // A failed refresh can still leave the previous admin response in the cache.
+  if (loaded === null && query.isSuccess && query.isFetchedAfterMount) setLoaded(query.data)
 
   if (loaded === null) {
     // The heading stays while loading or after a failure, so the screen is never untitled.

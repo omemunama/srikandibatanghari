@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Smoke test of the public site and the API health route.
 #
-#   bash scripts/smoke.sh <base-url> [draft-slug]
+#   bash scripts/smoke.sh <base-url> [draft-slug|--drafts|--published]
 #
 #   base-url    e.g. http://127.0.0.1:8787 (local `wrangler dev`) or the production origin.
 #   draft-slug  a service slug that exists as a DRAFT on that site; it must answer 404.
@@ -9,9 +9,11 @@
 #               packages/core/src/seed/content.ts). Locally, leave that one service as draft and
 #               publish the rest; on a site where it is published, pass another draft slug.
 #
+#   --drafts     fresh seed: all list pages hidden, default service still a draft
+#   --published  live site: all list pages visible, check the published service URLs in the sitemap
 # Checks (expected status):
-#   200  /  /en/  /layanan  /en/layanan  /armada  /galeri  /kontak  /api/health
-#   404  /layanan/<draft-slug>  and  /en/layanan/<draft-slug>  (draft: invisible to the public)
+#   200  /  /en/  /kontak  /en/kontak  /api/health
+#   404  draft details in both languages, including unauthenticated preview
 #   404  /layanan/<unknown slug>
 #   200  /sitemap.xml (Content-Type application/xml) and /robots.txt (Content-Type text/plain)
 #   /sitemap.xml lists the home page in both languages, never the draft slug, and is byte-for-byte
@@ -22,7 +24,7 @@
 set -euo pipefail
 
 if [[ $# -lt 1 || $# -gt 2 || -z "${1:-}" ]]; then
-  echo "usage: bash scripts/smoke.sh <base-url> [draft-slug]" >&2
+  echo "usage: bash scripts/smoke.sh <base-url> [draft-slug|--drafts|--published]" >&2
   exit 2
 fi
 if ! command -v curl >/dev/null 2>&1; then
@@ -31,7 +33,14 @@ if ! command -v curl >/dev/null 2>&1; then
 fi
 
 base="${1%/}"
-draft_slug="${2:-sewa-tongkang-dan-transportasi-sungai}"
+draft_slug="sewa-tongkang-dan-transportasi-sungai"
+list_status=200
+case "${2:-}" in
+  --drafts) list_status=404 ;;
+  --published) draft_slug="" ;;
+  "") ;;
+  *) draft_slug="$2" ;;
+esac
 unknown_slug="tidak-ada-smoke-$$"
 
 case "$base" in
@@ -41,7 +50,7 @@ case "$base" in
     exit 2
     ;;
 esac
-if [[ ! "$draft_slug" =~ ^[a-z0-9-]+$ ]]; then
+if [[ -n "$draft_slug" && ! "$draft_slug" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
   echo "draft-slug may only contain a-z, 0-9 and '-'" >&2
   exit 2
 fi
@@ -61,12 +70,19 @@ check() {
   fi
 }
 
-for path in / /en/ /layanan /en/layanan /armada /galeri /kontak /api/health; do
+for path in / /en/ /kontak /en/kontak /api/health; do
   check 200 "$path"
 done
-check 404 "/layanan/${draft_slug}"
-check 404 "/en/layanan/${draft_slug}"
-check 404 "/layanan/${unknown_slug}"
+for prefix in "" /en; do
+  for path in /layanan /armada /galeri; do
+    check "$list_status" "$prefix$path"
+  done
+  if [[ -n "$draft_slug" ]]; then
+    check 404 "$prefix/layanan/$draft_slug"
+    check 404 "$prefix/layanan/$draft_slug?preview=1"
+  fi
+  check 404 "$prefix/layanan/$unknown_slug"
+done
 
 # --- SEO files ---------------------------------------------------------------------------------
 check 200 /sitemap.xml
@@ -99,8 +115,25 @@ assert "/robots.txt Content-Type is text/plain" "$rc"
 # so only the shape is checked here.
 { grep -Eq '<loc>https?://[^/<]+/</loc>' <<<"$sitemap" && grep -Eq '<loc>https?://[^/<]+/en/</loc>' <<<"$sitemap"; } && rc=0 || rc=1
 assert "/sitemap.xml lists the home page in id and en" "$rc"
-[[ "$sitemap" != *"${draft_slug}"* ]] && rc=0 || rc=1
-assert "/sitemap.xml does not list the draft slug" "$rc"
+if [[ -n "$draft_slug" ]]; then
+  [[ "$sitemap" != *"/layanan/$draft_slug</loc>"* && "$sitemap" != *"/layanan/$draft_slug\""* ]] && rc=0 || rc=1
+  assert "/sitemap.xml does not list the draft slug" "$rc"
+fi
+if [[ "$list_status" == 404 ]]; then
+  grep -Eq '/(layanan|armada|galeri)(/|<|")' <<<"$sitemap" && rc=1 || rc=0
+  assert "/sitemap.xml excludes empty lists and service details" "$rc"
+else
+  slugs="$(sed -nE 's|.*<loc>https?://[^/]+/layanan/([a-z0-9-]+)</loc>.*|\1|p' <<<"$sitemap")"
+  [[ -n "$slugs" ]] && rc=0 || rc=1
+  assert "/sitemap.xml lists published services" "$rc"
+  while IFS= read -r slug; do
+    [[ -n "$slug" ]] || continue
+    check 200 "/layanan/$slug"
+    check 200 "/en/layanan/$slug"
+    [[ "$sitemap" == *"/en/layanan/$slug</loc>"* ]] && rc=0 || rc=1
+    assert "/sitemap.xml lists /en/layanan/$slug" "$rc"
+  done <<<"$slugs"
+fi
 [[ "$(fetch '/sitemap.xml?preview=1')" == "$sitemap" && -n "$sitemap" ]] && rc=0 || rc=1
 assert "/sitemap.xml?preview=1 is identical to /sitemap.xml" "$rc"
 

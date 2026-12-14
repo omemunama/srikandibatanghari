@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input, Select, Textarea } from '@/components/ui/input'
 import { FieldShell } from '@/fields/FieldShell'
 import { LocaleTabs } from '@/fields/LocaleTabs'
-import { MediaPicker } from '@/fields/MediaPicker'
+import { MediaPicker, useMediaUploading } from '@/fields/MediaPicker'
 import { StatusToggle } from '@/fields/StatusToggle'
 import { describeError, fieldMessage } from '@/lib/errors'
 import { flatten, getIn, indonesianResolver, localeOfPath, type FlatError } from '@/lib/formErrors'
@@ -82,7 +82,7 @@ export function ItemForm({ kind, item }: Props) {
   const { register, control, formState, watch, setValue, getValues, setError, reset } = form
 
   const [activeLocale, setActiveLocale] = useState<Locale>('id')
-  const [notice, setNotice] = useState<string | null>((location.state as { notice?: string } | null)?.notice ?? null)
+  const [notice, setNotice] = useState<string | null>(() => restored ? null : (location.state as { notice?: string } | null)?.notice ?? null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [looseErrors, setLooseErrors] = useState<string[]>([])
   const known = useRef(knownPaths(kind)).current
@@ -154,6 +154,7 @@ export function ItemForm({ kind, item }: Props) {
     }, 0)
   }
 
+  const uploading = useMediaUploading()
   const submitting = useRef(false)
   const save = useMutation({
     mutationFn: async (status: Status) => {
@@ -172,6 +173,7 @@ export function ItemForm({ kind, item }: Props) {
       queryClient.setQueryData(itemKey(kind, saved.id), saved)
       void queryClient.invalidateQueries({ queryKey: listKey(kind) })
       clearDraft()
+      setRestored(false)
       const text = saved.status === 'published' ? meta.statusLabels.publishedNotice : meta.statusLabels.draftNotice
       if (!item) {
         navigate(`/${config.path}/${saved.id}`, { replace: true, state: { notice: text } })
@@ -207,7 +209,7 @@ export function ItemForm({ kind, item }: Props) {
   function submit(status: Status) {
     // A ref, set synchronously: key-repeat Enter or a double click can call this again before
     // React renders `save.isPending`, and each call would otherwise POST a duplicate item.
-    if (submitting.current) return
+    if (submitting.current || uploading) return
     submitting.current = true
     setValue('status', status)
     form
@@ -350,6 +352,8 @@ export function ItemForm({ kind, item }: Props) {
 
   return (
     <form
+      inert={save.isPending}
+      aria-busy={save.isPending}
       noValidate
       aria-labelledby={`${formId}-title`}
       onSubmit={(event) => {
@@ -404,7 +408,7 @@ export function ItemForm({ kind, item }: Props) {
             <span>
               Formulir ini berisi perubahan yang belum disimpan dari sesi sebelumnya (dipulihkan). Periksa dulu sebelum menyimpan; menyimpan item yang sudah terbit langsung mengubah situs.
             </span>
-            <Button type="button" variant="outline" size="sm" onClick={discardDraft}>
+            <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={discardDraft}>
               Buang perubahan
             </Button>
           </div>
@@ -450,7 +454,7 @@ export function ItemForm({ kind, item }: Props) {
           labels={meta.statusLabels}
           canPublish={canPublish}
           publishHint={publishLabel ? `Isi ${publishLabel} dalam Bahasa Indonesia untuk dapat menerbitkan.` : undefined}
-          pending={save.isPending}
+          pending={save.isPending || uploading}
           onSave={submit}
         />
       </div>

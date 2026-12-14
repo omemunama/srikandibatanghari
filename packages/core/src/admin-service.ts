@@ -13,7 +13,7 @@ import {
 } from '@sbi/shared'
 import { auditStatement, type AuditEntry } from './audit'
 import type { Db } from './db'
-import { sanitizeRichText } from './sanitize'
+import { hasRichText, sanitizeRichText } from './sanitize'
 import * as t from './schema'
 
 /** Input did not pass validation. `fields` maps a dotted field path to a message. */
@@ -105,7 +105,10 @@ function prepareTranslations(rules: TranslationRules, input: { id: Row; en?: Row
     for (const [key, rule] of rules) {
       let v = (src?.[key] as string | null | undefined) ?? null
       // Lengths were capped by the schema; only now is it cheap enough to sanitise.
-      if (v !== null && rule.rich) v = sanitizeRichText(v) || null
+      if (v !== null && rule.rich) {
+        const clean = sanitizeRichText(v)
+        v = hasRichText(clean) ? clean : null
+      }
       out[key] = v
     }
     return out

@@ -1,13 +1,15 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { useState } from 'react'
+import { lazy, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
-import { isListKind, type ListKind } from '@sbi/shared'
+import { isListKind, type ListKind } from '@sbi/shared/kinds'
 import { RequireSession } from '@/layout/RequireSession'
 import { defaultMenuPath, menuItems } from '@/layout/menu'
 import { createQueryClient } from '@/lib/queryClient'
 import { LoginPage } from '@/pages/Login'
-import { EditItemPage, NewItemPage } from '@/pages/list/ItemPage'
 import { pageFor } from '@/pages/registry'
+
+const EditItemPage = lazy(() => import('@/pages/list/ItemPage').then((m) => ({ default: m.EditItemPage })))
+const NewItemPage = lazy(() => import('@/pages/list/ItemPage').then((m) => ({ default: m.NewItemPage })))
 
 export function AppRoutes() {
   return (

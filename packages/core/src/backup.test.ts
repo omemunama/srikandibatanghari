@@ -116,6 +116,22 @@ describe('exportDatabaseToR2', () => {
     expect(rows.map((r) => r.at)).toEqual(Array.from({ length: 1203 }, (_, i) => i + 1))
   })
 
+  it('retries an overlapping CMS edit and preserves the previous backup if edits continue', async () => {
+    const latest = vi.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(2).mockResolvedValue(2)
+    const changingDb = {
+      prepare(query: string) {
+        if (query.includes('max(id)')) return { first: latest }
+        return env.DB.prepare(query)
+      },
+    } as D1Database
+    const { key } = await exportDatabaseToR2({ DB: changingDb, BACKUPS: env.BACKUPS }, NOW)
+    expect(latest).toHaveBeenCalledTimes(4)
+    await db.insert(schema.client).values({ name: 'New client' })
+    latest.mockResolvedValueOnce(2).mockResolvedValueOnce(3).mockResolvedValueOnce(3).mockResolvedValueOnce(4)
+    await expect(exportDatabaseToR2({ DB: changingDb, BACKUPS: env.BACKUPS }, NOW)).rejects.toThrow('CMS changed')
+    expect((await read(key)).tables.client).toEqual([])
+  })
+
   it('a re-run on the same day overwrites the same key', async () => {
     await exportDatabaseToR2(env, new Date('2026-12-12T01:00:00Z'))
     await db.insert(schema.client).values({ name: 'Klien Baru' })

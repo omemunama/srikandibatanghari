@@ -8,10 +8,12 @@ const OWNER_KEY = 'sbi-draft-owner'
 const memory = new Map<string, string>()
 
 function readRaw(key: string): string | null {
+  // A quota error may leave an older, readable copy in storage.
+  if (memory.has(key)) return memory.get(key)!
   try {
     return window.sessionStorage.getItem(PREFIX + key)
   } catch {
-    return memory.get(key) ?? null
+    return null
   }
 }
 
@@ -20,6 +22,7 @@ function writeRaw(key: string, raw: string): void {
     window.sessionStorage.setItem(PREFIX + key, raw)
     memory.delete(key)
   } catch {
+    removeRaw(key)
     memory.set(key, raw)
   }
 }
@@ -112,8 +115,7 @@ export function useFormDraft<T>(key: string, initial: T): [T, (v: T) => void, ()
   const clear = useCallback(() => {
     removeRaw(key)
     setState({ key, value: initial })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [key, initial])
 
   return [value, setValue, clear]
 }

@@ -60,6 +60,8 @@ describe("routeRequest", () => {
     const { astro, call } = setup();
     const res = await call("/admin/layanan/3");
     expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(res.headers.get("X-Robots-Tag")).toBe("noindex");
     expect(await res.text()).toContain('id="root"');
     expect(astro).not.toHaveBeenCalled();
   });
@@ -240,6 +242,16 @@ describe("routeRequest security headers", () => {
     const { api, call } = setup();
     api.mockImplementation(() => new Response("x", { headers: { "Cache-Control": "no-store" } }));
     expect((await call("/api/x")).headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("never caches rendered HTML and preserves private preview headers", async () => {
+    const { astro, call } = setup();
+    for (const cache of ["public, max-age=60", "private, no-store"]) {
+      astro.mockImplementationOnce(async () => new Response("page", {
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": cache },
+      }));
+      expect((await call("/")).headers.get("Cache-Control")).toBe(cache.startsWith("private") ? cache : "no-store");
+    }
   });
 
   it("turns a thrown handler error into a 500 with headers, without leaking the message", async () => {

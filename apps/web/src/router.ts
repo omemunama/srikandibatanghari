@@ -64,10 +64,18 @@ export async function routeRequest(r: Request, e: Env, c: ExecutionContext, d: D
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
     });
   }
-  return withSecurityHeaders(withHostHeaders(r, res), {
+  const response = withSecurityHeaders(withHostHeaders(r, res), {
     mediaOrigin: mediaOriginFromUrl(e.MEDIA_BASE_URL),
     surface: isAdminPath(url.pathname) ? "admin" : "public",
     secure: url.protocol === "https:",
     transformCsp: d.transformCsp,
   });
+  if (response.headers.get("Content-Type")?.toLowerCase().startsWith("text/html")) {
+    if (isAdminPath(url.pathname)) response.headers.set("X-Robots-Tag", "noindex");
+    // Content changes immediately on publish. Keep preview's stricter private directive.
+    if (!response.headers.get("Cache-Control")?.includes("no-store")) {
+      response.headers.set("Cache-Control", "no-store");
+    }
+  }
+  return response;
 }

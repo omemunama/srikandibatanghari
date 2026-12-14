@@ -18,9 +18,9 @@ import * as schema from './schema'
  * Size: a content site of a few hundred rows is well under 1 MB of JSON, built in memory and
  * written with one `put`. Rows are read in pages so no single D1 query is large.
  *
- * Consistency: pages are separate queries, not one snapshot. A write landing mid-export (the
- * job runs Monday 02:00 WIB, when nobody is editing) could make e.g. a translation row appear
- * without its parent. Restore applies foreign keys, so such a backup would be noticed on restore.
+ * The CMS writes an audit row in the same transaction as each edit. Check the audit sequence
+ * around the paged reads so a concurrent edit cannot mix two versions in one export.
+ * Direct SQL outside the CMS still needs to run outside the backup window.
  */
 export type BackupEnv = { DB: D1Database; BACKUPS: R2Bucket }
 
@@ -101,6 +101,18 @@ async function pruneBackups(bucket: R2Bucket, justWritten: string): Promise<void
   for (let i = 0; i < stale.length; i += 1000) await bucket.delete(stale.slice(i, i + 1000))
 }
 
+async function readContent(db: D1Database): Promise<BackupFile['tables']> {
+  const latest = db.prepare('select coalesce(max(id), 0) as id from audit_log')
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const before = await latest.first<number>('id')
+    const tables: BackupFile['tables'] = {}
+    for (const name of BACKUP_TABLES) tables[name] = await readTable(db, name)
+    const after = await latest.first<number>('id')
+    if (before === after) return tables
+  }
+  throw new Error('CMS changed during both backup attempts')
+}
+
 /**
  * Write today's (UTC) export to `backups/YYYY-MM-DD.json` in the BACKUPS bucket (a re-run the
  * same day overwrites it), then prune old ones. Any export error rejects before anything is
@@ -108,10 +120,9 @@ async function pruneBackups(bucket: R2Bucket, justWritten: string): Promise<void
  */
 export async function exportDatabaseToR2(env: BackupEnv, now: Date): Promise<{ key: string; tables: number }> {
   const key = backupKey(now)
-  const tables: BackupFile['tables'] = {}
+  const tables = await readContent(env.DB)
   const rowCounts: Record<string, number> = {}
   for (const name of BACKUP_TABLES) {
-    tables[name] = await readTable(env.DB, name)
     rowCounts[name] = tables[name].length
   }
   const file: BackupFile = {

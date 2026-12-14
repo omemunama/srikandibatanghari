@@ -42,6 +42,19 @@ describe('useFormDraft', () => {
     expect(result.current[0]).toEqual(initial)
   })
 
+  it('restores the latest edit when a full storage quota prevents writes but still allows reads', () => {
+    const first = renderHook(() => useFormDraft('quota', 'init'))
+    act(() => first.result.current[1]('older'))
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    act(() => first.result.current[1]('latest'))
+    first.unmount()
+    const next = renderHook(() => useFormDraft('quota', 'init'))
+    expect(next.result.current[0]).toBe('latest')
+    act(() => next.result.current[2]())
+  })
+
   it('falls back to memory when sessionStorage throws', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('denied')

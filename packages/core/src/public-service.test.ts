@@ -236,7 +236,8 @@ describe('inner page queries (Task 17)', () => {
     await db.insert(schema.settings).values({ id: 1, companyName: 'PT SBI', whatsapp: '087872611698' })
     await seedService({ slug: 'sewa-tongkang', status, titleId: 'Sewa Tongkang', titleEn: 'Barge Rental' })
     await db.insert(schema.fleetItem).values({ status, name: 'MT50', category: 'dump_truck', quantity: 4, photoMediaId: m!.id })
-    await db.insert(schema.galleryItem).values({ status, mediaId: m!.id, category: 'fleet' })
+    const [photo] = await db.insert(schema.galleryItem).values({ status, mediaId: m!.id, category: 'fleet' }).returning()
+    await db.insert(schema.galleryItemTranslation).values({ entityId: photo!.id, locale: 'id', alt: 'Tongkang' })
     await db.insert(schema.serviceArea).values({ status, name: 'Jambi', kind: 'city' })
     await db.insert(schema.client).values({ status, name: 'PT Klien' })
     return m!
@@ -311,6 +312,24 @@ describe('inner page queries (Task 17)', () => {
     for (const load of Object.values(pages(svc))) {
       expect((await load()).presence).toMatchObject({ services: true, fleet: true, gallery: true })
     }
+  })
+
+  it('only links to a gallery or profile when text is available in this language', async () => {
+    await seedSite()
+    const db = testDb()
+    await db.delete(schema.galleryItemTranslation)
+    await db.insert(schema.about).values({ id: 1 })
+    await db.insert(schema.aboutTranslation).values({ entityId: 1, locale: 'en', vision: 'Our vision' })
+    const service = createPublicService(db)
+    expect((await service.getHome('id')).presence).toMatchObject({ gallery: false, about: false })
+    expect((await service.getHome('en')).presence).toMatchObject({ gallery: false, about: true })
+  })
+
+  it('falls back to the Indonesian profile for empty English editor markup', async () => {
+    await seedAbout({ bodyHtml: '<p>Profil</p>' })
+    await testDb().insert(schema.aboutTranslation).values({ entityId: 1, locale: 'en', bodyHtml: '<p><br></p>' })
+    const about = await createPublicService(testDb()).getAbout('en')
+    expect(about?.bodyHtml).toBe('<p>Profil</p>')
   })
 
   it('about presence follows the About content (an empty editor does not count)', async () => {

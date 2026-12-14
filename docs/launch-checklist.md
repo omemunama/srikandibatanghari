@@ -61,7 +61,7 @@ Aturan keras: tidak ada `--force` pada seed, tidak ada email admin, secret, atau
   ```
 
   `www` hanya dialihkan 301 ke apex oleh `applyHostPolicy`. **`"workers_dev": true` harus ditulis eksplisit**: bila `routes` ada dan `workers_dev` tidak ditulis, Wrangler memakai bawaan `false` dan alamat workers.dev mati pada deploy pertama, sehingga jaring pengaman tidak ada. Nilainya dibalik ke `false` di langkah 9. Selama `true`: `APP_ORIGIN` tetap domain produksi sehingga canonical, hreflang, dan sitemap di alamat workers.dev menunjuk ke domain produksi, `robots.txt` di sana `Disallow: /`, dan header `noindex` tetap dikirim. Admin dan login **hanya berfungsi di domain produksi** (cek Origin dan cookie dikunci ke `APP_ORIGIN`); jangan menguji login di workers.dev.
-- [ ] **[Asisten]** `pnpm install --frozen-lockfile && pnpm audit && pnpm test && pnpm build`. Harapan: tes hijau (1047+ tes), build selesai. Temuan `pnpm audit`: nilai tingkat keparahannya dan apakah paket itu terpakai di runtime. **high/critical menahan deploy sampai ditriase** (perbarui paket atau catat alasan di `docs/security-checklist.md` bagian 5); moderate/low tidak menahan, cukup dicatat. Lalu `grep -E 'custom_domain|workers_dev|APP_ORIGIN|MEDIA_BASE_URL|database_id' apps/web/dist/server/wrangler.json`: semuanya ikut terbawa (`workers_dev` bernilai `true`), `database_id` bukan angka nol. Bila ada yang tidak terbawa, deploy dengan `--config dist/server/wrangler.json` dan periksa lagi.
+- [ ] **[Asisten]** `pnpm install --frozen-lockfile && pnpm audit && pnpm test && pnpm build`. Harapan: tes hijau (1047+ tes), build selesai. Temuan `pnpm audit`: nilai tingkat keparahannya dan apakah paket itu terpakai di runtime. **high/critical menahan deploy sampai ditriase** (perbarui paket atau catat alasan di `docs/security-checklist.md` bagian 5); moderate/low tidak menahan, cukup dicatat. Lalu `grep -E 'custom_domain|workers_dev|APP_ORIGIN|MEDIA_BASE_URL|database_id' apps/web/dist/server/wrangler.json`: semuanya ikut terbawa (`workers_dev` bernilai `true`), `database_id` bukan angka nol. Jika ada nilai yang belum terbawa, perbaiki konfigurasi sumber dan ulangi build sebelum deploy.
 - [ ] **[Asisten]** Commit konfigurasi (pesan mis. `chore(deploy): production ids and custom domains`).
 
 ## 6. Migrasi dan seed D1 remote
@@ -69,18 +69,17 @@ Aturan keras: tidak ada `--force` pada seed, tidak ada email admin, secret, atau
 Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item daftar sebagai **Draft** (tidak terlihat publik), tetapi **Pengaturan Perusahaan dan Tentang Kami langsung tayang** begitu situs hidup (tanpa status draf).
 
 - [ ] **[Asisten]** `pnpm exec wrangler d1 migrations apply DB --remote`. Harapan: `0000_init.sql` berstatus applied (konfirmasi `y`).
-- [ ] **[Asisten]** Seed remote (hanya pada database yang masih kosong; SQL tidak idempotent). Prosedur lengkap dan catatan `unistr` ada di komentar atas `packages/core/scripts/seed-sql.ts`. Ringkasnya, dari akar repo:
+- [ ] **[Asisten]** Buat SQL awal di database lokal sementara yang baru dimigrasikan. Impor SQL **satu kali ke database produksi yang kosong**. Jalankan dari akar repo.
 
   ```text
   SCRATCH=$(mktemp -d)
   (cd apps/web && pnpm exec wrangler d1 migrations apply DB --local --persist-to "$SCRATCH" --config wrangler.jsonc)
-  pnpm --filter @sbi/core db:seed:sql "$SCRATCH/v3"
-  # ekspor tiap tabel ke seed.sql dengan sqlite3 (urutan induk sebelum anak), ganti unistr(...) dengan ' || char(10) || '
+  pnpm --filter @sbi/core db:seed:sql "$SCRATCH/v3" "$SCRATCH/seed.sql"
   (cd apps/web && pnpm exec wrangler d1 execute DB --remote --file "$SCRATCH/seed.sql")
   ```
 
   Harapan: tanpa galat. Cek: `pnpm exec wrangler d1 execute DB --remote --command "select status, count(*) from service group by status"` menunjukkan 3 baris `draft`.
-- [ ] **[Asisten]** Bila database dipakai ulang atau seed diulang: hanya jenis daftar yang kosong yang terisi; Pengaturan/Tentang Kami tidak ditimpa. Tagline produksi disunting di admin bila seed terdahulu memakai teks lama.
+- [ ] **[Asisten]** Bila database produksi sudah berisi data, lewati impor SQL. Periksa konten, tagline, serta status terbit di admin. Perilaku melewati jenis yang sudah terisi hanya berlaku saat menjalankan layanan seed secara langsung.
 - [ ] **[Asisten]** Foto tidak ikut seed SQL di atas. Foto dan logo diisi terpisah oleh skrip ini, setelah bucket `sbi-media` ada (langkah 4) dan seed teks selesai. Hanya menambah, tidak pernah menghapus. **Jangan diulang setelah pemilik mengubah foto di admin**: ulangan memasang kembali foto yang sudah dikosongkan pemilik dan membuat ulang 5 draf Galeri bila semua item Galeri dihapus. Dari akar repo:
 
   ```text
@@ -109,7 +108,7 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
 
   Harapan: `Success! Uploaded secret ...`. Tanpa `GOOGLE_CLIENT_ID` atau `GOOGLE_CLIENT_SECRET`, `/api/auth/google` menjawab **503** `{"error":{"code":"oauth_not_configured"}}` (gagal keras, tanpa cookie); tanpa `ADMIN_EMAILS` tidak ada yang bisa masuk (gagal tertutup, `?error=forbidden`).
 - [ ] **[Asisten]** **7b.** Setelah ketiganya terpasang (belum bisa diperiksa sebelum deploy pertama): `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://srikandibatanghari.co.id/api/auth/google`. Harapan: `302 https://accounts.google.com/...` dengan `client_id=` berisi ID asli (bukan 503, bukan `undefined`).
-- [ ] **[Asisten]** Smoke test. Item seed masih Draft, jadi slug draf bawaan (`sewa-tongkang-dan-transportasi-sungai`) harus 404: `bash scripts/smoke.sh https://srikandibatanghari.co.id`. Harapan: baris terakhir `ALL OK`. (Bila layanan itu sudah dipublikasikan, beri slug lain yang masih Draft sebagai argumen kedua.)
+- [ ] **[Asisten]** Untuk database baru dengan seluruh daftar masih draf, jalankan `bash scripts/smoke.sh https://srikandibatanghari.co.id --drafts`. Halaman daftar yang kosong dan detail layanan draf harus menjawab 404 di kedua bahasa serta hilang dari sitemap. Pastikan hasil terakhir `ALL OK`.
 - [ ] **[Asisten]** Header dan domain:
   - `curl -sI https://srikandibatanghari.co.id/ | grep -i x-robots-tag` → **tanpa keluaran** (tidak ada `noindex` di domain utama).
   - `curl -sI https://srikandibatanghari.co.id/ | grep -iE 'strict-transport|content-security'` → HSTS dan CSP ada; sama untuk `/admin/`.
@@ -127,15 +126,15 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
 - [ ] **[Asisten]** Matikan alamat workers.dev: ubah `"workers_dev": true` menjadi `false` di `apps/web/wrangler.jsonc`, `pnpm build`, `pnpm exec wrangler deploy`. Harapan: `https://srikandibatanghari.<subdomain>.workers.dev/` tidak lagi menjawab. Commit.
 - [ ] **[Pemilik + Asisten]** WAF/rate limit Cloudflare di zona (Security, WAF, Rate limiting rules): aturan untuk `URI Path` diawali `/api/auth/`, mis. 20 permintaan per 10 detik per IP, aksi Block. Alasan: pembatas bawaan aplikasi (10 per menit per IP, tabel `rate_limit` di D1) menulis ke D1 pada setiap permintaan, jadi banjir permintaan bisa menghabiskan kuota tulis D1; WAF menahannya sebelum Worker. Batas angka mengikuti paket.
 - [ ] **[Pemilik]** Pantau: Worker, Observability atau `wrangler tail` seminggu pertama; Cloudflare, Analytics.
-- Yang sudah ada di kode: cron cadangan mingguan (Minggu 19:00 UTC = Senin 02:00 WIB, 8 berkas terbaru disimpan, galat membuat cron tercatat gagal); sesi admin kedaluwarsa dihapus saat login berikutnya. **Yang belum ada:** pemangkasan baris `rate_limit` (satu baris per kunci IP, tumbuh pelan, tidak ikut cadangan; tidak urgen, catat sebagai tugas lanjutan).
+- Cron mingguan berjalan Senin 02.00 WIB dan menyimpan delapan cadangan terbaru. Jika ada suntingan CMS selama ekspor, proses mencoba sekali lagi. Jadwalkan perubahan SQL manual di luar waktu ini. Setelah ekspor berhasil, cron membersihkan sesi kedaluwarsa dan penghitung `rate_limit` berumur lebih dari 24 jam.
 
 ## 10. Konten dan tayang
 
-- [ ] **[Pemilik]** Tinjau seluruh teks di `docs/content-review.md` (bagian 1: ejaan nama, izin klien, email domain sendiri; bagian 3: semua teks draf; terjemahan English) langsung di admin, dan sunting yang perlu. Periksa **Pengaturan Perusahaan** dan **Tentang Kami** (sudah tayang): tagline, SEO ID dan EN, WhatsApp, email.
+- [ ] **[Pemilik]** Tinjau seluruh teks di `docs/content-review.md` (bagian 1: keputusan nama dan izin klien, email domain sendiri; bagian 3: semua teks draf; terjemahan English) langsung di admin, dan sunting yang perlu. Periksa **Pengaturan Perusahaan** dan **Tentang Kami** (sudah tayang): tagline, SEO ID dan EN, WhatsApp, email.
 - [ ] **[Pemilik]** Unggah foto asli (Galeri, Armada, Layanan, logo klien bila ada) lewat admin. Foto 6 dikonfirmasi milik perusahaan sebelum dipajang.
 - [ ] **[Pemilik]** Cek "siap tayang" (spec bagian 5.3): nama, tagline, logo, kontak (WhatsApp dan email), tiga layanan, daftar armada, area layanan, dan klien terisi dalam Bahasa Indonesia dan disetujui. Klien tayang **hanya** bila klien mengizinkan. Bagian yang masih kosong (alamat, telepon, tahun berdiri, legalitas) otomatis tersembunyi.
 - [ ] **[Pemilik]** **Publish** item yang disetujui (satu per satu di admin). Item yang belum jelas tetap Draft.
-- [ ] **[Asisten]** Ulangi `bash scripts/smoke.sh https://srikandibatanghari.co.id <slug-yang-masih-draft>` setelah publish. Harapan: `ALL OK`.
+- [ ] **[Asisten]** Saat Layanan, Armada, dan Galeri sudah terisi, jalankan `bash scripts/smoke.sh https://srikandibatanghari.co.id --published`. Jika ada satu layanan draf yang ingin diuji, ganti `--published` dengan slug draf tersebut. Pastikan hasil terakhir `ALL OK`.
 - [ ] **[Pemilik]** Uji di **ponsel nyata** (Android dan iPhone bila ada) lewat jaringan seluler: `/`, `/en/`, animasi mulus (kriteria POC 7), tombol WhatsApp membuka `wa.me` dengan nomor benar, email, galeri.
 - [ ] **[Asisten]** Lighthouse mobile (Chrome DevTools) pada `/` dan satu halaman layanan; catat skor Performance, SEO, Accessibility. Harapan SEO dan Accessibility tinggi; temuan dicatat sebagai tugas lanjutan, bukan penghambat tayang kecuali berat.
 - [ ] **[Pemilik]** Daftarkan situs di Google Search Console (verifikasi lewat TXT DNS di Cloudflare) dan kirim `https://srikandibatanghari.co.id/sitemap.xml`.

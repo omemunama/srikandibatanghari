@@ -6,12 +6,10 @@ Sumber teks ada di `packages/core/src/seed/content.ts`. Daftar di bagian 3 disal
 
 ## 1. Yang perlu diputuskan pemilik
 
-### 1.1 Ejaan nama yang perlu dikonfirmasi
+### 1.1 Ejaan dan alamat email
 
 | Yang ditulis di draf | Pertanyaan |
 |---|---|
-| `PT MAF Muhammad Alif Al Paqih` | Apakah ejaan dan huruf besarnya sudah benar? |
-| `Difan Agro Perkasa` | Apakah memang tanpa "PT" di depannya? |
 | `Mining` (industri) | Data asli tertulis "Minning". Draf memakai "Pertambangan" (ID) dan "Mining" (EN). Setujukah? |
 | `srikandibatanghariindonesia@gmail.com` | Apakah akan memakai email di domain sendiri (misalnya di `srikandibatanghari.co.id`)? |
 
@@ -19,7 +17,7 @@ Ejaan di draf mengikuti data pemilik apa adanya. Bila ada yang salah, perbaiki d
 
 ### 1.2 Izin menampilkan klien
 
-Sebelas nama klien masuk sebagai **disembunyikan** (draf). Sebelum ditampilkan, pemilik perlu memastikan **setiap klien mengizinkan nama (dan logo bila ada) dipajang di situs**. Klien yang belum jelas izinnya dibiarkan disembunyikan; satu per satu bisa ditampilkan kapan saja.
+Menurut keputusan pemilik tanggal 13 Desember 2026 di [arah desain bagian 13](design/direction.md#13-keputusan-pemilik-2026-12-13), seluruh klien awal telah mengizinkan penayangan nama atau logo. Pemilik juga mengonfirmasi ejaan `PT MAF Muhammad Alif Al Paqih` dan `Difan Agro Perkasa`. Sebelas nama klien tetap masuk sebagai draf sampai diterbitkan lewat admin.
 
 ### 1.3 Hal lain yang perlu dilihat
 
@@ -30,7 +28,7 @@ Sebelas nama klien masuk sebagai **disembunyikan** (draf). Sebelum ditampilkan, 
 - **Tentang Kami, visi, dan misi** adalah teks dari pemilik sendiri (12-13 Des 2026), dipakai persis seperti yang diberikan. **Teks English-nya juga dari pemilik sendiri (versi final, 13 Des 2026)**, dipakai persis; semboyan "Your Trusted Partner in Mining, Transportation & Logistics" tidak diubah. Misi disimpan satu poin per baris dan tampil sebagai daftar di situs.
 - **Armada:** kolom spesifikasi dikosongkan karena pemilik hanya memberi model dan jumlah. Hanya dump truck LGMG MT50 (4 unit) dan tongkang (1 unit) yang ditampilkan, sesuai keputusan pemilik. Ekskavator Zoomlion dan kapal tunda milik perusahaan sengaja tidak dimasukkan sebagai item armada; keduanya muncul di foto Galeri saja. Tulisan "TIANA BS 01" di foto tongkang tidak dipakai sebagai nama karena belum dikonfirmasi.
 - **Foto 6** (dump truck sedang dimuat) tampilannya mirip foto brosur pabrikan. Pemilik menyatakan unit itu milik perusahaan; mohon pastikan sekali lagi sebelum dipajang di Galeri.
-- **Di situs produksi belum ada foto** sampai skrip `db:seed:media:remote` dijalankan (docs/launch-checklist.md langkah 6) atau foto diunggah lewat admin (pemilih foto di Galeri, Armada, dan Layanan). Foto yang ada di folder `assets/` hanya dipakai pada database lokal pengembang.
+- **Di situs produksi belum ada foto** sampai skrip `db:seed:media:remote` dijalankan (docs/launch-checklist.md langkah 6) atau foto diunggah lewat admin (pemilih foto di Galeri, Armada, dan Layanan). Skrip memakai foto dari `assets/` yang telah disiapkan dengan `scripts/prepare-assets.sh`.
 - **Foto asli beresolusi rendah** (terlebar 1265 px). Foto dapat diganti kapan saja lewat menu Galeri dan Armada.
 
 ### 1.4 Redaksi yang sengaja dibuat netral

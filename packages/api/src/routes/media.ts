@@ -13,6 +13,7 @@ import {
 import { Hono, type Context } from 'hono'
 import type { Env } from '../env'
 import { rateLimit } from '../middleware/rate-limit'
+import { capBody } from './cap-body'
 import { parseId } from './content'
 
 type AppEnv = { Bindings: Env; Variables: { adminEmail: string } }
@@ -43,30 +44,6 @@ const toItem = (row: MediaRow, env: Env) => ({
   createdAt: row.createdAt,
   url: mediaUrl(row.key, env),
 })
-
-/**
- * The request body with a hard byte cap. Content-Length is checked up front
- * by the caller, but it can be absent or wrong, so the bytes are counted as
- * they stream in and the parse fails as soon as the cap is passed.
- */
-function capBody(body: ReadableStream<Uint8Array>, max: number) {
-  let seen = 0
-  let exceeded = false
-  const stream = body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, ctl) {
-        seen += chunk.byteLength
-        if (seen > max) {
-          exceeded = true
-          ctl.error(new Error('body too large'))
-          return
-        }
-        ctl.enqueue(chunk)
-      },
-    }),
-  )
-  return { stream, exceeded: () => exceeded }
-}
 
 type Parsed = { file: File } | { error: Response }
 
@@ -134,7 +111,7 @@ export function mediaRoutes(): Hono<AppEnv> {
       try {
         await c.env.MEDIA.delete(key)
       } catch (cleanupErr) {
-        console.error('media upload: could not remove R2 object after DB failure', key, cleanupErr)
+        console.error('media upload: could not remove R2 object after DB failure', cleanupErr instanceof Error ? cleanupErr.name : 'unknown error')
       }
       throw err
     }
@@ -156,7 +133,7 @@ export function mediaRoutes(): Hono<AppEnv> {
     try {
       await c.env.MEDIA.delete(result.key)
     } catch (err) {
-      console.error('media delete: R2 object left behind', result.key, err)
+      console.error('media delete: R2 object left behind', err instanceof Error ? err.name : 'unknown error')
     }
     return c.json({ ok: true }, 200)
   })

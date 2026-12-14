@@ -22,7 +22,7 @@ describe('resolveOrigin', () => {
     expect(() => resolveOrigin('  ', { dev: false })).toThrow(/APP_ORIGIN/)
   })
 
-  it.each(['not a url', 'ftp://example.com', 'srikandibatanghari.co.id'])(
+  it.each(['not a url', 'ftp://example.com', 'https://example.com/app', 'https://example.com/?v=1', 'https://user@example.com', 'https://example.com/#id', 'srikandibatanghari.co.id'])(
     'throws for the invalid value %j, even in dev',
     (value) => {
       expect(() => resolveOrigin(value, { dev: false })).toThrow(/APP_ORIGIN/)

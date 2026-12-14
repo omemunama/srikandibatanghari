@@ -80,7 +80,7 @@ Perintah verifikasi: `pnpm test` (seluruh monorepo), `pnpm build`, `pnpm audit`.
 | Persyaratan | Status | Bukti |
 |---|---|---|
 | Pratinjau draf hanya untuk admin, tidak di-cache | Terpenuhi | `apps/web/src/lib/preview.test.ts`: `preview=1 without session behaves as public`, `a client cannot ask for preview with a header`, `preview responses set Cache-Control private, no-store and noindex`, `fails closed when D1 errors: public page, no throw, no drafts`. `withSecurityHeaders` tidak menimpa `Cache-Control` (`does not overwrite an existing Cache-Control`). |
-| Respons admin dan auth tidak di-cache | Terpenuhi | `no-store.test.ts`: `admin and auth responses carry Cache-Control: no-store`. Catatan: shell statis `/admin/` dilayani Static Assets dengan `Cache-Control: public, max-age=0, must-revalidate` (selalu revalidasi, tidak berisi data); lihat bagian 3. |
+| Respons admin dan auth tidak di-cache | Terpenuhi | `no-store.test.ts`: `admin and auth responses carry Cache-Control: no-store`. Router menerapkan `no-store` dan `noindex` untuk HTML admin. |
 
 ## 2. Content Security Policy dan header
 
@@ -165,10 +165,10 @@ Astro 7.5.0 memiliki `security.csp` (stabil, bukan eksperimental). Tidak dipakai
 1. **`style-src-elem 'unsafe-inline'` hanya di `/admin`.** Penyebab: Tiptap menyisipkan `<style>`. Risiko: injeksi `<style>` (eksfiltrasi lewat selector CSS) bila ada XSS di admin; skrip tetap diblokir. Perbaikan di masa depan: buat editor dengan `injectCSS: false` dan sertakan CSS-nya di stylesheet admin, lalu hapus `'unsafe-inline'`. (Perubahan di `apps/admin`, di luar Task 19.)
 2. **Tanpa token CSRF.** Perlindungan: cek `Origin` ketat (gagal tertutup, termasuk tanpa header atau `null`) pada semua metode pengubah, serta cookie `SameSite=Lax` dan `HttpOnly` (spec memperbolehkan Origin "atau" token CSRF). Request pengubah dari peramban lama tanpa header `Origin` ditolak, bukan diizinkan.
 3. **Tanpa optimistic concurrency pada `PUT`.** Dua admin yang menyunting item yang sama: yang terakhir menyimpan menang. Diterima untuk Phase 1 (satu atau dua admin); semua perubahan tercatat di audit log.
-4. **Baris `rate_limit` tidak dipangkas.** Satu baris per kunci (IP atau admin) yang di-upsert; tidak tumbuh per request, tetapi jumlah kunci unik bisa naik pelan. Belum ada cron yang memangkas baris lama. Tabel ini tidak ikut cadangan.
+4. **Retensi penghitung dan sesi.** Sesudah ekspor mingguan berhasil, cron menghapus penghitung `rate_limit` lebih lama dari satu hari dan sesi kedaluwarsa. Kedua tabel dikecualikan dari ekspor.
 5. **Rate limiting berbasis `CF-Connecting-IP`.** Di balik Cloudflare header ini tepercaya; `wrangler dev` memakai satu kunci bersama.
 6. **Turnstile dan rate limit formulir publik** ditunda ke Phase 2 (tidak ada formulir).
-7. **Shell admin statis dilayani dengan `Cache-Control: public, max-age=0, must-revalidate`** dari Static Assets (bukan `no-store`). Berisi bundel JS publik tanpa data, selalu direvalidasi; respons API admin dan auth `no-store`. Bila pemilik ingin `no-store` juga untuk shell, tambahkan aturan `/admin/*` di `_headers` (mengorbankan cache bundel ber-hash).
+7. **Cache halaman.** Router mengirim `Cache-Control: no-store` untuk HTML publik dan admin. Pratinjau tetap `private, no-store`. HTML admin juga mendapat `X-Robots-Tag: noindex`. Berkas JS dan CSS ber-hash mengikuti aturan aset statis.
 8. **Aset statis langsung** (`/_astro/*`, `/brand/*`) tidak membawa CSP halaman, HSTS, atau COOP (tidak melewati Worker); mereka membawa `nosniff`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`, dan SVG mendapat CSP `default-src 'none'` (`public/_headers`). HSTS dipasang di respons dokumen, yang selalu dikunjungi lebih dulu.
 9. **Galat tak tertangani** di handler menjadi 500 teks polos tanpa isi galat; hanya nama galat yang dicatat di log (tanpa pesan, karena pesan dapat memuat data request seperti cookie).
 10. **Log cron cadangan mencatat pesan galat** (D1/R2 tidak menyertakan secret di pesannya) agar kegagalan bisa didiagnosis; cron ditandai gagal (galat dilempar ulang lewat `waitUntil`).
@@ -186,16 +186,16 @@ Astro 7.5.0 memiliki `security.csp` (stabil, bukan eksperimental). Tidak dipakai
 - [ ] Jalankan `pnpm audit` dan `pnpm test` sebelum deploy pertama.
 - [ ] Setelah deploy: `curl -I https://srikandibatanghari.co.id/` dan `/admin/` memuat HSTS dan CSP; buka `/`, `/en/`, `/admin/` dengan konsol terbuka, pastikan tanpa pelanggaran CSP.
 
-## 5. Hasil `pnpm audit` (12 Des 2026, registry publik)
+## 5. Hasil `pnpm audit` (14 Desember 2026)
 
-Seluruh dependensi: **4 temuan, semuanya moderate** (0 critical, 0 high, 0 low). Hanya produksi (`--prod`): 3 temuan moderate. Tidak ada dependensi yang diperbarui di Task 19 (hanya dicatat).
+Pemeriksaan ulang seluruh dependensi setelah perbaikan menghasilkan **0 temuan**. Keempat temuan awal bertingkat moderate berikut ditangani lewat `overrides` terbatas di `pnpm-workspace.yaml`.
 
 | Paket | Advisory | Versi rentan → perbaikan | Jalur | Dampak ke produksi |
 |---|---|---|---|---|
-| `css-what` 7.0.0 | GHSA-4x64-245j-54h4 (re-emisi delimiter CSS), GHSA-2xp8-p559-r942 (parser stack overflow), GHSA-9j36-46c5-8qff (serialisasi stack overflow) | `<8.1.0` → `>=8.1.0` | `@sbi/web > astro > svgo > css-select > css-what` | Terbawa `astro` (dipakai svgo untuk optimasi SVG saat **build**). Worker tidak memuat atau menjalankan `css-what` pada request; tidak ada input pengguna yang diparse. Risiko praktis rendah. Tunggu rilis Astro yang menaikkan `svgo`/`css-what`. |
-| `esbuild` 0.18.20 | GHSA-67mh-4wv8-2f99 (dev server menerima request dari situs mana pun) | `<=0.24.2` → `>=0.25.0` | `@sbi/core > drizzle-kit > @esbuild-kit/esm-loader > ... > esbuild` | Hanya devDependency (alat migrasi), tidak ada di Worker. Hanya relevan bila menjalankan dev server esbuild; kita tidak. |
+| `css-what` 7.0.0 | GHSA-4x64-245j-54h4 (re-emisi delimiter CSS), GHSA-2xp8-p559-r942 (parser stack overflow), GHSA-9j36-46c5-8qff (serialisasi stack overflow) | `<8.1.0` → `>=8.1.0` | `@sbi/web > astro > svgo > css-select > css-what` | Terbawa `astro` (dipakai svgo untuk optimasi SVG saat **build**). Worker tidak memuat atau menjalankan `css-what` pada request; tidak ada input pengguna yang diparse. Risiko praktis rendah. Versi `8.1.0` dipakai oleh SVGO dan css-select. Optimasi SVG dengan selector CSS serta build Astro lulus. |
+| `esbuild` 0.18.20 | GHSA-67mh-4wv8-2f99 (dev server menerima request dari situs mana pun) | `<=0.24.2` → `>=0.25.0` | `@sbi/core > drizzle-kit > @esbuild-kit/esm-loader > ... > esbuild` | Hanya devDependency (alat migrasi), tidak ada di Worker. Versi `0.25.12` dipakai melalui `@esbuild-kit/core-utils`. Pemeriksaan Drizzle dan migrasi lokal lulus. |
 
-Tindak lanjut (bukan bagian Task 19): pantau pembaruan `astro` dan `drizzle-kit`; ulangi `pnpm audit` sebelum setiap deploy.
+Ulangi `pnpm audit` sebelum deploy. Evaluasi penghapusan override saat dependensi induk mendukung versi perbaikan secara langsung.
 
 ## 6. Yang harus diverifikasi ulang di Task 16 (agar CSP tidak diam-diam rusak atau dilonggarkan)
 

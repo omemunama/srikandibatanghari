@@ -240,6 +240,12 @@ describe('admin content routes', () => {
       headers: { 'Content-Type': 'application/json' },
     })
     expect(huge.status).toBe(413)
+    const multibyte = await call('/api/admin/services', {
+      method: 'POST',
+      raw: JSON.stringify(service({ translations: { id: { summary: '界'.repeat(360_000) } } })),
+      headers: { 'Content-Type': 'application/json' },
+    })
+    expect(multibyte.status).toBe(413)
     expect(await db.select().from(schema.service)).toHaveLength(0)
   })
 

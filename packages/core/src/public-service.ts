@@ -3,6 +3,7 @@ import { alias, type AnySQLiteColumn, type SQLiteTable } from 'drizzle-orm/sqlit
 import { localize, type Locale } from '@sbi/shared'
 import type { Db } from './db'
 import * as t from './schema'
+import { hasRichText } from './sanitize'
 import type { LegalDoc, SocialLinks } from './schema'
 
 export type MediaRef = {
@@ -153,6 +154,10 @@ function localizeJoined<Tr extends TranslationRow>(
   }
   const strip = (row: Tr | null, rowLocale: Locale) => {
     const { entityId: _entityId, locale: _locale, ...fields } = (row ?? blank) as Record<string, unknown>
+    // Older rows can contain empty editor markup. Treat it like an empty translation.
+    for (const key of ['descriptionHtml', 'bodyHtml']) {
+      if (typeof fields[key] === 'string' && !hasRichText(fields[key])) fields[key] = null
+    }
     return { ...blank, ...fields, locale: rowLocale }
   }
   const rows = [strip(presence(idRow, 'entityId'), 'id')]
@@ -339,13 +344,19 @@ export function createPublicService(db: Db, opts: PublicServiceOptions = {}) {
   // Static SQL with table-qualified names (Drizzle renders column refs unqualified inside a
   // subquery, which is ambiguous here). No value is interpolated except the fixed status filter.
   const live = (table: string) => (includeDrafts ? sql.raw('1') : sql.raw(`${table}.status = 'published'`))
-  const presenceQuery = () =>
+  const presenceQuery = (locale: Locale) =>
     db
       .select({
         fleet: sql<number>`exists(select 1 from fleet_item where ${live('fleet_item')})`.mapWith(Number),
-        gallery: sql<number>`exists(select 1 from gallery_item inner join media on media.id = gallery_item.media_id where ${live('gallery_item')})`.mapWith(Number),
+        gallery: sql<number>`exists(
+          select 1 from gallery_item
+          inner join media on media.id = gallery_item.media_id
+          inner join gallery_item_translation tr on tr.entity_id = gallery_item.id
+          where ${live('gallery_item')} and tr.locale in ('id', ${locale})
+            and trim(media.key) <> '' and (trim(tr.alt) <> '' or trim(tr.caption) <> '')
+        )`.mapWith(Number),
         about: sql<number>`(exists(select 1 from about where about.id = 1 and (about.founded_year is not null or coalesce(about.legal_docs, '[]') not in ('[]', 'null')))
-          or exists(select 1 from about_translation where about_translation.entity_id = 1 and (trim(coalesce(about_translation.vision, '')) <> '' or trim(coalesce(about_translation.mission, '')) <> ''
+          or exists(select 1 from about_translation where about_translation.entity_id = 1 and about_translation.locale in ('id', ${locale}) and (trim(coalesce(about_translation.vision, '')) <> '' or trim(coalesce(about_translation.mission, '')) <> ''
             or trim(replace(replace(replace(replace(coalesce(about_translation.body_html, ''), '<p>', ''), '</p>', ''), '<br>', ''), '&nbsp;', '')) <> '')))`.mapWith(Number),
       })
       .from(sql`(select 1)`)
@@ -363,7 +374,7 @@ export function createPublicService(db: Db, opts: PublicServiceOptions = {}) {
   }
 
   async function servicesPage(locale: Locale): Promise<PageShell> {
-    const [settingsRows, services, presence] = await db.batch([settingsQuery(), servicesQuery(), presenceQuery()])
+    const [settingsRows, services, presence] = await db.batch([settingsQuery(), servicesQuery(), presenceQuery(locale)])
     return toShell(settingsRows, services, presence, locale)
   }
 
@@ -373,7 +384,7 @@ export function createPublicService(db: Db, opts: PublicServiceOptions = {}) {
       const [settingsRows, services, presence, industries, fleet, areas, clients] = await db.batch([
         settingsQuery(),
         servicesQuery(),
-        presenceQuery(),
+        presenceQuery(locale),
         industriesQuery(),
         fleetQuery(),
         areasQuery(),
@@ -394,7 +405,7 @@ export function createPublicService(db: Db, opts: PublicServiceOptions = {}) {
       const [settingsRows, services, presence, about, clients] = await db.batch([
         settingsQuery(),
         servicesQuery(),
-        presenceQuery(),
+        presenceQuery(locale),
         aboutQuery(),
         clientsQuery(),
       ])
@@ -410,17 +421,17 @@ export function createPublicService(db: Db, opts: PublicServiceOptions = {}) {
     },
 
     async getFleetPage(locale: Locale): Promise<FleetPageData> {
-      const [settingsRows, services, presence, fleet] = await db.batch([settingsQuery(), servicesQuery(), presenceQuery(), fleetQuery()])
+      const [settingsRows, services, presence, fleet] = await db.batch([settingsQuery(), servicesQuery(), presenceQuery(locale), fleetQuery()])
       return { ...toShell(settingsRows, services, presence, locale), fleet: fleet.map((r) => toFleet(r, locale)) }
     },
 
     async getGalleryPage(locale: Locale): Promise<GalleryPageData> {
-      const [settingsRows, services, presence, gallery] = await db.batch([settingsQuery(), servicesQuery(), presenceQuery(), galleryQuery()])
+      const [settingsRows, services, presence, gallery] = await db.batch([settingsQuery(), servicesQuery(), presenceQuery(locale), galleryQuery()])
       return { ...toShell(settingsRows, services, presence, locale), gallery: gallery.map((r) => toGallery(r, locale)) }
     },
 
     async getContactPage(locale: Locale): Promise<ContactPageData> {
-      const [settingsRows, services, presence, areas] = await db.batch([settingsQuery(), servicesQuery(), presenceQuery(), areasQuery()])
+      const [settingsRows, services, presence, areas] = await db.batch([settingsQuery(), servicesQuery(), presenceQuery(locale), areasQuery()])
       return { ...toShell(settingsRows, services, presence, locale), areas: areas.map(toArea) }
     },
 
