@@ -1,74 +1,90 @@
 ---
-import type { Locale } from "@sbi/shared";
+import { env } from "cloudflare:workers";
+import type { MediaRef } from "@sbi/core";
+import { mediaUrl, type Locale } from "@sbi/shared";
 import { t } from "../i18n/ui";
 import { hasContent } from "../lib/visibility";
 import Icon from "./Icon.astro";
 import PhotoFrame from "./PhotoFrame.astro";
 import RiverRibbon from "./RiverRibbon.astro";
-import type { MediaRef } from "@sbi/core";
 
-/**
- * Hero (direction.md 4): full brand-green field, the river ribbon that draws itself, the tagline
- * as a very large h1, one sentence built from the published service areas, and the two contact
- * actions. No photo inside the hero. Below it, up to two photo plates bridge the hero edge; with
- * no photo the bridge is not rendered and the hero stands alone.
- */
-export type BridgePhoto = { media: MediaRef | null; alt: string | null; category: string | null; caption: string | null };
+export type HeroPhoto = { media: MediaRef; name: string; href?: string };
 
 interface Props {
   locale: Locale;
+  companyName: string;
   title: string;
   areas: string[];
   whatsapp: string | null;
   mailto: string | null;
-  bridge: BridgePhoto[];
+  hasServices: boolean;
+  photos: HeroPhoto[];
 }
 
-const { locale, title, areas, whatsapp, mailto, bridge } = Astro.props;
+const { locale, companyName, title, areas, whatsapp, mailto, hasServices, photos } = Astro.props;
 const areaSentence = hasContent(areas)
   ? t(locale, "hero.areas", { areas: new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(areas) })
   : "";
-// Over 60 characters steps down to t-h1 so the hero stays within about four lines (direction.md 2.2).
-const long = title.length > 60;
-const photos = bridge.filter((p) => p.media && p.alt?.trim()).slice(0, 2);
 const [first, second] = photos;
+const comma = title.indexOf(",");
+const lead = comma < 0 ? title : title.slice(0, comma + 1);
+const accent = comma < 0 ? "" : title.slice(comma + 1).trim();
+const splitAt = lead.search(locale === "id" ? /\s+dalam\s/i : /\s+in\s/i);
+const opening = splitAt < 0 ? lead : lead.slice(0, splitAt);
+const continuation = splitAt < 0 ? "" : lead.slice(splitAt).trimStart();
 ---
-<section class:list={["hero permukaan-brand", { "hero--tanpa-foto": !first }]} aria-labelledby="hero-judul">
+<section class:list={["hero permukaan-brand", { "hero--foto": first }]} aria-labelledby="hero-judul">
   <RiverRibbon id="hero-pita" intro />
-  <div class="kontainer">
+  <div class="kontainer hero__dalam">
     <div class="hero__isi">
-      <h1 id="hero-judul" class:list={["hero__judul", { "hero__judul--panjang": long }]} data-hero-judul>{title}</h1>
-      {areaSentence && <p class="hero__area lead">{areaSentence}</p>}
-      {(whatsapp || mailto) && (
-        <div class="hero__aksi">
-          {whatsapp && (
-            <a class="tombol tombol--putih" href={whatsapp} rel="noopener noreferrer" target="_blank">
-              <Icon name="chat" />
-              {t(locale, "cta.whatsapp")}
+      {title !== companyName && <p class="hero__perusahaan">{companyName}</p>}
+      <h1 id="hero-judul" class="hero__judul" data-hero-judul aria-label={title}>
+        <span class="hero__frasa">{opening}</span>{continuation && <>{" "}<span class="hero__frasa hero__frasa--lanjutan">{continuation}</span></>}
+        {accent && <>{" "}{accent.split(/\s+/).map((word, i) => <>{i > 0 && " "}<span class="hero__kata--aksen">{word}</span></>)}</>}
+      </h1>
+      {areaSentence && <p class="hero__area">{areaSentence}</p>}
+      {(whatsapp || mailto || hasServices) && (
+        <div class="hero__pilihan">
+          {hasServices && (
+            <a class="tombol tombol--putih" href="#layanan">
+              {t(locale, "hero.services")} <Icon name="next" />
             </a>
           )}
-          {mailto && (
-            <a class="tautan-email" href={mailto}>
-              <Icon name="mail" />
-              {t(locale, "cta.email")}
+          {whatsapp ? (
+            <a class="tombol tombol--garis" href={whatsapp} rel="noopener noreferrer" target="_blank">
+              <Icon name="chat" /> {t(locale, "cta.whatsapp")}
             </a>
+          ) : mailto && (
+            <a class="tombol tombol--garis" href={mailto}><Icon name="mail" /> {t(locale, "cta.email")}</a>
           )}
         </div>
       )}
     </div>
+    {first && (
+      <fieldset class="hero__armada">
+        <legend class="hero__label-armada">{t(locale, "home.fleet")}</legend>
+        <div class="hero__panggung">
+          {photos.map((photo) => {
+            const Slide = photo.href ? "a" : "div";
+            return (
+              <Slide href={photo.href} class="hero__foto">
+                <PhotoFrame media={photo.media} alt={photo.name} preset="standar" eager motion={false} />
+              </Slide>
+            );
+          })}
+        </div>
+        {second ? (
+          <div class="hero__pemilih">
+            {photos.map((photo, i) => (
+              <label class="hero__opsi">
+                <input class="sr-only" type="radio" name="hero-armada" checked={i === 0} />
+                <img src={mediaUrl(photo.media.key, env)} alt="" width="54" height="40" />
+                <span>{photo.name}</span>
+              </label>
+            ))}
+          </div>
+        ) : <p class="hero__nama-armada">{first.name}</p>}
+      </fieldset>
+    )}
   </div>
 </section>
-{first && (
-  <div class="jembatan" data-jembatan>
-    <div class="kontainer jembatan__dalam">
-      {second && (
-        <div class="jembatan__kedua">
-          <PhotoFrame media={second.media} alt={second.alt} preset="standar" category={second.category} caption={second.caption} eager motion={false} />
-        </div>
-      )}
-      <div class="jembatan__utama">
-        <PhotoFrame media={first.media} alt={first.alt} preset="lebar" category={first.category} caption={first.caption} eager motion={false} />
-      </div>
-    </div>
-  </div>
-)}

@@ -658,38 +658,183 @@
   .hero {
     position: relative;
     overflow: hidden;
-    min-height: clamp(560px, 86svh, 820px);
-    padding-top: 112px;
-    padding-bottom: calc(64px + var(--space-8));
-    box-sizing: border-box;
+    padding-block: calc(var(--tinggi-kop) + clamp(2rem, 5vw, 5rem)) clamp(3rem, 6vw, 6rem);
+  }
+  .hero__dalam {
+    position: relative;
+    display: grid;
+    align-items: center;
+    gap: clamp(2rem, 4vw, 4rem);
+  }
+  .hero__isi {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .hero__perusahaan {
     display: flex;
     align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+    font: 600 0.8125rem/1.45 var(--font-data);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
   }
-  .hero--tanpa-foto {
-    padding-bottom: var(--space-9);
-  }
-  /* Columns 1-7 held the English tagline to five lines at 92 px; columns 1-9 give about four
-     (direction.md 4 asks for at most four lines). The sentence below keeps its own 40ch measure. */
-  .hero__isi {
-    position: relative;
-    z-index: 1;
-    max-width: 58rem;
+  .hero__perusahaan::before {
+    content: "";
+    width: 2rem;
+    height: 2px;
+    flex: none;
+    background: currentColor;
   }
   .hero__judul {
-    font-size: var(--t-display);
-    line-height: 1.06;
-    letter-spacing: -0.005em;
-    max-width: 15ch;
-  }
-  /* Long taglines (> 60 characters) step down to t-h1 so the hero stays within four lines. */
-  .hero__judul--panjang {
-    font-size: var(--t-h1);
-    line-height: 1.08;
-    max-width: 15ch;
+    max-width: 20ch;
+    font-family: var(--font-data);
+    font-weight: 600;
+    font-size: clamp(2.75rem, 5.1vw, 5rem);
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+    text-wrap: pretty;
   }
   .hero__area {
+    max-width: 43ch;
     margin-top: var(--space-5);
-    max-width: 40ch;
+    font-size: clamp(1.0625rem, 1.5vw, 1.3125rem);
+    line-height: 1.5;
+  }
+  .hero__pilihan {
+    margin-top: var(--space-5);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+  .hero__pilihan .tombol {
+    padding-inline: var(--space-4);
+    gap: var(--space-2);
+    font-size: 1rem;
+  }
+  .hero__pilihan .tombol--garis:hover {
+    background: var(--sungai-700);
+  }
+  .hero__frasa {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .hero__kata--aksen {
+    display: inline-block;
+    max-width: 100%;
+    font-family: var(--font-tampilan);
+    font-weight: 400;
+    font-size: 0.9em;
+  }
+  .hero__armada {
+    min-width: 0;
+    width: min(100%, 38rem);
+    justify-self: center;
+    background: var(--sungai-900);
+    padding: clamp(0.75rem, 1.5vw, 1.25rem);
+    box-shadow: 10px 12px 0 var(--sungai-700);
+  }
+  .hero__label-armada {
+    float: left;
+    width: 100%;
+    margin-bottom: 0.65rem;
+    font: 600 0.875rem/1.2 var(--font-data);
+    text-transform: uppercase;
+    letter-spacing: 0.13em;
+  }
+  .hero__panggung {
+    clear: both;
+    display: grid;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+  }
+  .hero__armada:has(.hero__pemilih) .hero__panggung {
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+  }
+  .hero__panggung .hero__foto {
+    grid-area: 1 / 1;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+  .hero__foto .plat,
+  .hero__foto .plat__bingkai,
+  .hero__foto .plat__img {
+    width: 100%;
+    height: 100%;
+  }
+  .hero__foto .plat { max-width: none; }
+  .hero__panggung a:focus-visible { outline-offset: -4px; }
+  .hero__foto:nth-child(2),
+  .hero__armada:has(.hero__opsi:nth-child(2) :checked) .hero__foto:first-child {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .hero__armada:has(.hero__opsi:nth-child(2) :checked) .hero__foto:nth-child(2) {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .hero__pemilih {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .hero__opsi,
+  .hero__nama-armada {
+    font: 600 1rem/1.25 var(--font-data);
+  }
+  .hero__nama-armada { padding-block: 0.75rem; }
+  .hero__opsi {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    padding-block: 0.75rem;
+    overflow-wrap: anywhere;
+    border-bottom: 2px solid var(--garis-gelap);
+    cursor: pointer;
+  }
+  .hero__opsi:has(:checked) {
+    border-bottom-color: var(--putih);
+  }
+  .hero__opsi:has(:focus-visible) {
+    outline: 2px solid var(--putih);
+    outline-offset: 2px;
+  }
+  .hero__pemilih img {
+    width: clamp(2rem, 4vw, 3.5rem);
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+  @media (min-width: 900px) {
+    .hero__dalam {
+      min-height: clamp(25rem, 50svh, 35rem);
+    }
+    .hero--foto .hero__dalam {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0.98fr);
+    }
+  }
+  @media (max-width: 639px) {
+    .hero > .pita {
+      left: -2rem;
+      width: calc(140% + 2rem);
+    }
+  }
+  @media (width < 1024px) {
+    .hero__pilihan .tombol--garis:not(:only-child) {
+      display: none;
+    }
+  }
+  @media (max-width: 374px) {
+    .hero__pilihan .tombol {
+      width: 100%;
+    }
   }
   .hero__aksi {
     margin-top: var(--space-6);
@@ -708,46 +853,6 @@
       gap: var(--space-6);
     }
   }
-  @media (min-width: 1024px) {
-    .hero {
-      padding-top: 160px;
-      padding-bottom: calc(var(--space-9) + var(--space-8));
-    }
-    .hero--tanpa-foto {
-      padding-bottom: var(--space-10);
-    }
-  }
-
-  /* Photo bridge across the hero edge: 64 px deep on mobile, 96 px on desktop. */
-  .jembatan {
-    position: relative;
-    z-index: 2;
-    margin-top: -64px;
-  }
-  .jembatan__dalam {
-    display: flex;
-    justify-content: flex-end;
-    align-items: flex-start;
-    gap: var(--space-5);
-  }
-  .jembatan__utama {
-    flex: 0 1 880px;
-    min-width: 0;
-  }
-  .jembatan__kedua {
-    display: none;
-  }
-  @media (min-width: 768px) {
-    .jembatan {
-      margin-top: -96px;
-    }
-    .jembatan__kedua {
-      display: block;
-      margin-top: var(--space-9);
-      flex: 0 1 300px;
-    }
-  }
-
   /* ---------------------------------------------------------------- photo plate (direction.md 3.4) */
   .plat {
     margin: 0;
@@ -1978,6 +2083,44 @@
  * 1 s at the latest, or on any error. Reduced motion never hides it.
  */
 @media (prefers-reduced-motion: no-preference) {
+  html:not(.halaman-lanjutan) .hero__perusahaan::before {
+    transform-origin: left center;
+    animation: hero-garis-masuk 480ms var(--ease-keluar) backwards;
+  }
+  html:not(.halaman-lanjutan) .hero__frasa {
+    animation: hero-frasa-masuk 640ms var(--ease-keluar) backwards;
+  }
+  html:not(.halaman-lanjutan) .hero__frasa--lanjutan {
+    --asal-frasa: clamp(2rem, 5vw, 4rem);
+    --potongan-frasa: inset(-15% -5% -15% 92%);
+    animation-delay: 280ms;
+  }
+  html:not(.halaman-lanjutan) .hero__kata--aksen {
+    animation: hero-aksen-masuk 680ms var(--ease-keluar) 520ms backwards;
+  }
+  html:not(.halaman-lanjutan) .hero__kata--aksen ~ .hero__kata--aksen {
+    animation-delay: 620ms;
+  }
+  html:not(.halaman-lanjutan) .hero__area {
+    animation: hero-teks-tampil 540ms ease-out 480ms backwards;
+  }
+
+  html:not(.halaman-lanjutan) .hero__panggung {
+    animation: hero-foto-masuk 1s var(--ease-keluar) backwards;
+  }
+  .hero__panggung .hero__foto {
+    transition: opacity 480ms ease;
+  }
+  .hero__foto .plat__img {
+    transition: transform 850ms var(--ease-keluar);
+  }
+  .hero__armada:not(:has(.hero__opsi:nth-child(2) :checked)) .hero__foto:nth-child(2) img,
+  .hero__armada:has(.hero__opsi:nth-child(2) :checked) .hero__foto:first-child img {
+    transform: scale(1.12);
+  }
+  .hero [data-intro] .pita__sorot {
+    animation: hero-susur-jalan 2.2s ease-in-out 0.35s 2;
+  }
   html:not(.intro-siap) [data-intro] {
     opacity: 0;
     animation: sbi-tampil 1ms linear 1s forwards;
@@ -1985,6 +2128,33 @@
   html.js:not(.intro-siap) [data-intro] {
     animation: none;
   }
+}
+@keyframes hero-garis-masuk {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes hero-frasa-masuk {
+  from {
+    transform: translateX(var(--asal-frasa, clamp(-4rem, -5vw, -2rem)));
+    clip-path: var(--potongan-frasa, inset(-15% 92% -15% -5%));
+  }
+  to { transform: none; clip-path: inset(-15% -5%); }
+}
+@keyframes hero-aksen-masuk {
+  from { clip-path: inset(-15% 100% -15% -5%); }
+  to { clip-path: inset(-15% -5%); }
+}
+@keyframes hero-teks-tampil {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+@keyframes hero-foto-masuk {
+  from { clip-path: inset(0 0 0 68%); }
+  to { clip-path: inset(0); }
+}
+@keyframes hero-susur-jalan {
+  from { stroke-dashoffset: 0.08; }
+  to { stroke-dashoffset: -1; }
 }
 @keyframes sbi-tampil {
   to {

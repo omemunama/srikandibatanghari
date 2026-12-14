@@ -7,9 +7,8 @@
  * Animations), never through a style attribute string, because the CSP blocks inline styles.
  *
  * Inventory (direction.md 8.2), each with its reduced-motion branch:
- *   A1  hero entrance, first load only: the river ribbon draws itself. The title (the LCP
- *       element), sentence, buttons and photo bridge are painted at first paint and never hidden
- *       (Task 16 fix round 1, LCP budget). Reduced: the ribbon is simply drawn.
+ *   A1  hero entrance, first load only: the river ribbon draws itself while CSS moves the
+ *       visible text and photos into place. Reduced: the entire hero is static.
  *   A2  section rail, scrubbed, >= 1024 px.            Reduced: full line and dot.
  *   A3  photo reveal (clip, scale, caption strip).      Reduced: visible.
  *   A4  photo parallax inside the frame, >= 768 px.     Reduced: off.
@@ -90,6 +89,7 @@ document.addEventListener("astro:page-load", () => {
   setupMenu(signal);
   setupContactBar(signal);
   setupAnchors(signal);
+  setupFleetRotation(signal);
   // Opens the curtain only if this navigation closed it (never on back/forward).
   if (curtainState.finish()) curtainOut();
   else hideCurtain();
@@ -115,7 +115,7 @@ document.addEventListener("astro:before-swap", () => {
 // before the new page paints so the ribbon never flashes hidden. The new page's curtain is only
 // closed when the curtain really closed for this navigation (forward links, not back/forward).
 document.addEventListener("astro:after-swap", () => {
-  root.classList.add("js", "intro-siap");
+  root.classList.add("js", "intro-siap", "halaman-lanjutan");
   if (curtainState.coverAfterSwap()) coverCurtainNow();
 });
 
@@ -125,6 +125,97 @@ function teardownPage() {
   teardownMotion?.();
   teardownMotion = null;
   root.classList.remove("menu-terbuka");
+}
+
+function setupFleetRotation(signal: AbortSignal) {
+  const panel = document.querySelector<HTMLElement>(".hero__armada");
+  if (!panel) return;
+  const choices = Array.from(panel.querySelectorAll<HTMLInputElement>('input[name="hero-armada"]'));
+  const stage = panel.querySelector<HTMLElement>(".hero__panggung");
+  if (!stage || choices.length < 2) return;
+  const slides = stage.querySelectorAll<HTMLElement>(".hero__foto");
+
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let hovered = window.matchMedia("(hover: hover)").matches && panel.matches(":hover");
+  let focused = panel.contains(document.activeElement);
+  let timer: number;
+  let start: { id: number; x: number; y: number } | null = null;
+  let swiped = false;
+
+  function advance(direction: number) {
+    const current = choices.findIndex((choice) => choice.checked);
+    const next = (current + direction + choices.length) % choices.length;
+    choices[next]!.checked = true;
+    return slides[next];
+  }
+
+  function schedule() {
+    window.clearInterval(timer);
+    if (start || hovered || focused || reduced.matches || document.hidden) return;
+    timer = window.setInterval(() => advance(1), 5000);
+  }
+
+  stage.addEventListener("dragstart", (event) => event.preventDefault(), { signal });
+  stage.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    const slide = (event.target as Element).closest(".hero__foto");
+    if (!slide) return;
+    swiped = false;
+    start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    // Capture on the slide so a tap still activates its native service link.
+    slide.setPointerCapture(event.pointerId);
+    schedule();
+  }, { signal });
+  stage.addEventListener("pointerup", (event) => {
+    if (start?.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    start = null;
+    swiped = Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.25;
+    if (swiped) {
+      const direction = dx < 0 ? 1 : -1;
+      const slide = advance(direction);
+      if (!reduced.matches) {
+        slide?.animate([{ transform: `translateX(${direction * 30}%)` }, { transform: "none" }], {
+          duration: 280, easing: EASE_KELUAR,
+        });
+      }
+    }
+    schedule();
+  }, { signal });
+  stage.addEventListener("lostpointercapture", (event) => {
+    if (start?.id !== event.pointerId) return;
+    start = null;
+    schedule();
+  }, { signal });
+  stage.addEventListener("click", (event) => {
+    if (swiped && event.detail > 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      swiped = false;
+    }
+  }, { signal, capture: true });
+  panel.addEventListener("change", schedule, { signal });
+  panel.addEventListener("pointerenter", (event) => {
+    hovered = event.pointerType !== "touch";
+    schedule();
+  }, { signal });
+  panel.addEventListener("pointerleave", () => {
+    hovered = false;
+    schedule();
+  }, { signal });
+  panel.addEventListener("focusin", (event) => {
+    focused = event.target instanceof Element && event.target.matches(":focus-visible");
+    schedule();
+  }, { signal });
+  panel.addEventListener("focusout", (event) => {
+    focused = event.relatedTarget instanceof Node && panel.contains(event.relatedTarget);
+    schedule();
+  }, { signal });
+  reduced.addEventListener("change", schedule, { signal });
+  document.addEventListener("visibilitychange", schedule, { signal });
+  signal.addEventListener("abort", () => window.clearInterval(timer), { once: true });
+  schedule();
 }
 
 // ------------------------------------------------------------------ GSAP: A1-A6 and Lenis
@@ -160,6 +251,15 @@ function setupMotion(m: Motion, playIntro: boolean): () => void {
 
       if (playIntro) heroIntro(m);
       else introDone();
+
+      const road = document.querySelector(".hero .pita__titik");
+      if (road) {
+        gsap.fromTo(road, { strokeDashoffset: 0 }, {
+          strokeDashoffset: -128,
+          ease: "none",
+          scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: true },
+        });
+      }
 
       // A2 rail
       if (wide) {

@@ -1,17 +1,19 @@
 ---
 import { env } from "cloudflare:workers";
 import type { HomeData } from "@sbi/core";
-import { mediaUrl, type Locale } from "@sbi/shared";
+import { mediaUrl, type FleetCategory, type Locale } from "@sbi/shared";
 import AreasSection from "../components/AreasSection.astro";
 import ClientsSection from "../components/ClientsSection.astro";
 import CtaSection from "../components/CtaSection.astro";
 import FleetSection from "../components/FleetSection.astro";
 import Footer from "../components/Footer.astro";
-import Hero, { type BridgePhoto } from "../components/Hero.astro";
+import Hero, { type HeroPhoto } from "../components/Hero.astro";
 import IndustriesSection from "../components/IndustriesSection.astro";
 import Nav from "../components/Nav.astro";
 import ServicesSection from "../components/ServicesSection.astro";
-import { t, type UiKey } from "../i18n/ui";
+import { localePath } from "../i18n/hreflang";
+import { withPreview } from "../lib/links";
+import { hasContent } from "../lib/visibility";
 import Base from "../layouts/Base.astro";
 import { appOrigin } from "../lib/app-origin";
 import { contactLinks } from "../lib/contact-links";
@@ -31,15 +33,20 @@ const companyName = settings?.companyName?.trim() || "PT Srikandi Batanghari Ind
 const tagline = settings?.tagline?.trim();
 const links = contactLinks({ whatsapp: settings?.whatsapp ?? null, email: settings?.email ?? null }, locale);
 
-// The photo bridge under the hero shows the photos of the first two fleet items that have one
-// (direction.md 3.4: foto5 and the barge photo are the fleet plates and the hero bridge).
-const bridge: BridgePhoto[] = home.fleet
-  .filter((f) => f.photo?.key)
-  .slice(0, 2)
-  .map((f) => {
-    const category = t(locale, `fleet.${f.category}` as UiKey);
-    return { media: f.photo, alt: `${category}: ${f.name}`, category, caption: f.name };
-  });
+const serviceByCategory: Partial<Record<FleetCategory, string>> = {
+  dump_truck: "sewa-truk-dan-armada-angkutan",
+  barge: "sewa-tongkang-dan-transportasi-sungai",
+};
+const photos: HeroPhoto[] = home.fleet
+  .flatMap((item) => {
+    if (!item.photo?.key || !item.name?.trim()) return [];
+    const slug = serviceByCategory[item.category];
+    const href = slug && home.services.some((service) => service.slug === slug && hasContent(service.title))
+      ? withPreview(localePath(locale, `/layanan/${slug}`), Astro.locals.preview === true)
+      : undefined;
+    return [{ media: item.photo, name: item.name, href }];
+  })
+  .slice(0, 2);
 const path = "/";
 const presence = navPresence(home, links);
 // Organization structured data (Settings only; nothing invented). The logo is the Settings logo,
@@ -65,7 +72,9 @@ const jsonLd = organizationJsonLd(settings, origin, {
       areas={home.areas.map((a) => a.name)}
       whatsapp={links.whatsapp}
       mailto={links.mailto}
-      bridge={bridge}
+      companyName={companyName}
+      hasServices={home.services.some((service) => hasContent(service.title))}
+      photos={photos}
     />
     <ServicesSection locale={locale} services={home.services} />
     <IndustriesSection locale={locale} industries={home.industries} />

@@ -32,5 +32,10 @@ const maskId = `${id}-topeng`;
     </mask>
   </defs>
   <path class="pita__alur" d={route} pathLength="1" fill="none" stroke="#006A41" stroke-width="150" stroke-linecap="round" />
+  {intro && (
+    <path class="pita__sorot" d={route} pathLength="1" fill="none" stroke="#FFFFFF"
+      stroke-width="11" stroke-opacity="0.8" stroke-linecap="round" stroke-dasharray="0.045 1.1" stroke-dashoffset="0.08"
+      mask={`url(#${maskId})`} />
+  )}
   <path class="pita__titik" d={route} fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" mask={`url(#${maskId})`} />
 </svg>
