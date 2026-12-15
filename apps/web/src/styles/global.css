@@ -1287,43 +1287,82 @@
   }
 
   /* ---------------------------------------------------------------- clients (#6) */
+  .klien__judul {
+    text-align: center;
+    font-family: var(--font-data);
+    font-weight: 600;
+    font-size: clamp(2.75rem, 5vw, 4rem);
+    letter-spacing: -0.025em;
+  }
+  .klien__baris {
+    margin-top: var(--space-7);
+    display: grid;
+    gap: var(--space-4);
+  }
+  .klien__jendela {
+    overflow: hidden;
+    mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent);
+  }
+  .klien__lintasan {
+    display: flex;
+    width: max-content;
+    animation: klien-bergulir 80s linear infinite;
+  }
+  .klien__jendela:nth-child(2) .klien__lintasan {
+    animation-direction: reverse;
+  }
   .klien__daftar {
     list-style: none;
-    margin: var(--space-6) 0 0;
+    margin: 0;
     padding: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    border-top: 1px solid var(--garis);
-    border-left: 1px solid var(--garis);
+    display: flex;
+    flex: none;
+    gap: var(--space-4);
+    padding-right: var(--space-4);
   }
   .klien__daftar li {
     display: flex;
+    justify-content: center;
     align-items: center;
-    min-height: 96px;
-    padding: var(--space-4);
-    border-right: 1px solid var(--garis);
-    border-bottom: 1px solid var(--garis);
+    flex: none;
+    width: clamp(15rem, 24vw, 19rem);
+    min-height: clamp(6.5rem, 10vw, 8.5rem);
+    padding: var(--space-5);
+    box-sizing: border-box;
+    border: 1px solid var(--garis);
+    background: var(--kapur);
+    text-align: center;
+    overflow-wrap: anywhere;
     font-family: var(--font-data);
     font-weight: 600;
-    font-size: 1.125rem;
-    line-height: 1.3;
+    font-size: clamp(1.25rem, 2vw, 1.625rem);
+    line-height: 1.25;
+    color: var(--sungai-900);
   }
   .klien__logo {
     display: block;
     width: auto;
-    max-height: 40px;
+    max-height: 56px;
     max-width: 100%;
-    filter: grayscale(1);
+    object-fit: contain;
   }
-  @media (min-width: 1024px) {
+  .klien__baris:hover .klien__lintasan {
+    animation-play-state: paused;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .klien__daftar[aria-hidden="true"],
+    .klien__daftar .klien__salinan {
+      display: none;
+    }
+    .klien__jendela { mask-image: none; }
+    .klien__lintasan { width: 100%; animation: none; }
     .klien__daftar {
-      margin-top: var(--space-7);
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+      width: 100%;
+      padding: 0;
     }
-    .klien__daftar li {
-      min-height: 112px;
-      padding: var(--space-5);
-    }
+    .klien__daftar li { width: auto; }
   }
 
   /* ---------------------------------------------------------------- closing band (#7) */
@@ -2085,24 +2124,24 @@
 @media (prefers-reduced-motion: no-preference) {
   html:not(.halaman-lanjutan) .hero__perusahaan::before {
     transform-origin: left center;
-    animation: hero-garis-masuk 480ms var(--ease-keluar) backwards;
+    animation: hero-garis-masuk 800ms var(--ease-keluar) backwards;
   }
   html:not(.halaman-lanjutan) .hero__frasa {
-    animation: hero-frasa-masuk 640ms var(--ease-keluar) backwards;
+    animation: hero-frasa-masuk 1200ms var(--ease-keluar) backwards;
   }
   html:not(.halaman-lanjutan) .hero__frasa--lanjutan {
     --asal-frasa: clamp(2rem, 5vw, 4rem);
     --potongan-frasa: inset(-15% -5% -15% 92%);
-    animation-delay: 280ms;
+    animation-delay: 500ms;
   }
   html:not(.halaman-lanjutan) .hero__kata--aksen {
-    animation: hero-aksen-masuk 680ms var(--ease-keluar) 520ms backwards;
+    animation: hero-aksen-masuk 1200ms var(--ease-keluar) 900ms backwards;
   }
   html:not(.halaman-lanjutan) .hero__kata--aksen ~ .hero__kata--aksen {
-    animation-delay: 620ms;
+    animation-delay: 1100ms;
   }
   html:not(.halaman-lanjutan) .hero__area {
-    animation: hero-teks-tampil 540ms ease-out 480ms backwards;
+    animation: hero-teks-tampil 900ms ease-out 850ms backwards;
   }
 
   html:not(.halaman-lanjutan) .hero__panggung {
@@ -2128,6 +2167,10 @@
   html.js:not(.intro-siap) [data-intro] {
     animation: none;
   }
+}
+@keyframes klien-bergulir {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
 }
 @keyframes hero-garis-masuk {
   from { transform: scaleX(0); }

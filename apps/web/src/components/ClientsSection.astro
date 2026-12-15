@@ -7,9 +7,8 @@ import { t } from "../i18n/ui";
 import { hasContent } from "../lib/visibility";
 
 /**
- * Clients (direction.md 5.1 #6): a static grid, 4 columns from 1024 px and 2 below, for any
- * number of clients. A logo when there is one (alt = the client name), otherwise the name.
- * Hidden clients are drafts and never reach this list. No carousel, no motion.
+ * Two opposing client rows. Repeated names fill the looping track, with only each
+ * original item exposed to assistive technology. Reduced motion shows a static grid.
  */
 interface Props {
   locale: Locale;
@@ -18,31 +17,43 @@ interface Props {
 
 const { locale, clients } = Astro.props;
 const items = clients.filter((c) => hasContent(c.name));
+const rows = [items.filter((_, i) => i % 2 === 0), items.filter((_, i) => i % 2 === 1)];
+const visibleRows = rows.filter((row) => row.length > 0);
 ---
 {hasContent(items) && (
-  <section id="klien" class="bagian permukaan-kapur-2" aria-labelledby="klien-judul" data-alur>
-    <div class="rel" aria-hidden="true"><span class="rel__garis"></span><span class="rel__titik"></span></div>
+  <section id="klien" class="bagian permukaan-kapur-2 klien" aria-labelledby="klien-judul">
     <div class="kontainer">
-      <h2 id="klien-judul" class="judul-bagian">{t(locale, "home.clients")}</h2>
-      <ul class="klien__daftar">
-        {items.map((c) => (
-          <li>
-            {c.logo?.key ? (
-              <img
-                class="klien__logo"
-                src={mediaUrl(c.logo.key, env)}
-                alt={c.name}
-                width={c.logo.width ?? undefined}
-                height={c.logo.height ?? undefined}
-                loading="lazy"
-                decoding="async"
-              />
-            ) : (
-              c.name
-            )}
-          </li>
-        ))}
-      </ul>
+      <h2 id="klien-judul" class="judul-bagian klien__judul">{t(locale, "home.clients")}</h2>
+      <div class="klien__baris">
+        {visibleRows.map((row) => {
+          const entries = Array.from({ length: Math.max(6, row.length) }, (_, index) => row[index % row.length]!);
+          return (
+            <div class="klien__jendela">
+              <div class="klien__lintasan">
+                {[0, 1].map((group) => (
+                  <ul class="klien__daftar" aria-hidden={group === 1 ? "true" : undefined}>
+                    {entries.map((client, index) => (
+                      <li class:list={{ "klien__salinan": index >= row.length }} aria-hidden={index >= row.length ? "true" : undefined}>
+                        {client.logo?.key ? (
+                          <img
+                            class="klien__logo"
+                            src={mediaUrl(client.logo.key, env)}
+                            alt={client.name}
+                            width={client.logo.width ?? undefined}
+                            height={client.logo.height ?? undefined}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        ) : client.name}
+                      </li>
+                    ))}
+                  </ul>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   </section>
 )}
