@@ -97,9 +97,8 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
 
 ## 8. Deploy pertama, secrets (7b), dan verifikasi
 
-- [ ] **[Asisten]** `pnpm build`, lalu di `apps/web`: `pnpm exec wrangler deploy`. Harapan: nama Worker `srikandibatanghari`, dua custom domain terpasang. Bila `deploy` tidak memakai konfigurasi hasil build, tambahkan `--config dist/server/wrangler.json`.  Sebelum secrets terpasang, `/api/auth/google` menjawab 503 `oauth_not_configured` (wajar).
-  - **Status 15 Desember 2026:** Worker `srikandibatanghari` sudah dideploy di `*.workers.dev` memakai build produksi dengan konfigurasi sementara tanpa custom domain dan tanpa cron. GET `/` menjawab 200 dengan `X-Robots-Tag: noindex`. Domain utama dan cron belum dipasang; pasang tiga secret di bawah sebelum deploy konfigurasi final.
-- [ ] **[Pemilik]** **7b.** Atur secrets setelah deploy pertama (perintah meminta nilai di terminal; tidak masuk riwayat atau repo):
+- [x] **[Asisten]** Worker `srikandibatanghari` dideploy ke domain utama dan `www` pada 15 Desember 2026. Deploy pertama melaporkan cron invalid (`0 19 * * 0`); konfigurasi diperbaiki menjadi `0 19 * * 1` karena Cloudflare memakai 1=Sunday, lalu deploy ulang berhasil dengan kedua custom domain dan jadwal mingguan. Alamat workers.dev masih aktif dengan `noindex` sampai langkah 9.
+- [x] **[Pemilik]** **7b.** Tiga secret dipasang melalui terminal dan nama `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAILS` terverifikasi lewat `wrangler secret list` tanpa membaca nilainya:
 
   ```text
   pnpm exec wrangler secret put GOOGLE_CLIENT_ID
@@ -108,9 +107,9 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
   ```
 
   Harapan: `Success! Uploaded secret ...`. Tanpa `GOOGLE_CLIENT_ID` atau `GOOGLE_CLIENT_SECRET`, `/api/auth/google` menjawab **503** `{"error":{"code":"oauth_not_configured"}}` (gagal keras, tanpa cookie); tanpa `ADMIN_EMAILS` tidak ada yang bisa masuk (gagal tertutup, `?error=forbidden`).
-- [ ] **[Asisten]** **7b.** Setelah ketiganya terpasang (belum bisa diperiksa sebelum deploy pertama): `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://srikandibatanghari.co.id/api/auth/google`. Harapan: `302 https://accounts.google.com/...` dengan `client_id=` berisi ID asli (bukan 503, bukan `undefined`).
-- [ ] **[Asisten]** Untuk database baru dengan seluruh daftar masih draf, jalankan `bash scripts/smoke.sh https://srikandibatanghari.co.id --drafts`. Halaman daftar yang kosong dan detail layanan draf harus menjawab 404 di kedua bahasa serta hilang dari sitemap. Pastikan hasil terakhir `ALL OK`.
-- [ ] **[Asisten]** Header dan domain:
+- [x] **[Asisten]** `/api/auth/google` terverifikasi 302 ke `accounts.google.com`, Client ID terisi dan callback tepat `https://srikandibatanghari.co.id/api/auth/google/callback`. Login end-to-end tetap perlu diuji pemilik.
+- [x] **[Asisten]** `bash scripts/smoke.sh https://srikandibatanghari.co.id --drafts` menghasilkan `ALL OK` pada 15 Desember 2026 (resolver lokal masih tertinggal; pengujian memakai DNS publik Cloudflare).
+- [ ] **[Asisten]** Header dan domain (pemeriksaan HTTP otomatis lulus; konsol peramban dan beberapa header tambahan masih perlu diperiksa):
   - `curl -sI https://srikandibatanghari.co.id/ | grep -i x-robots-tag` → **tanpa keluaran** (tidak ada `noindex` di domain utama).
   - `curl -sI https://srikandibatanghari.co.id/ | grep -iE 'strict-transport|content-security'` → HSTS dan CSP ada; sama untuk `/admin/`.
   - `curl -sI "https://www.srikandibatanghari.co.id/layanan?a=1"` → `301`, `location: https://srikandibatanghari.co.id/layanan?a=1` (tanda kutip wajib di zsh).
