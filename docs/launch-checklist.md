@@ -46,10 +46,10 @@ Aturan keras: tidak ada `--force` pada seed, tidak ada email admin, secret, atau
 
 ## 5. Konfigurasi di repo (cabang rilis; menyentuh `apps/web/wrangler.jsonc`)
 
-- [ ] **[Asisten]** Isi `database_id` dengan id nyata (butir 0). Tambahkan, bukan rahasia:
+- [x] **[Asisten]** ID D1 dan domain produksi sudah terpasang. Konfigurasi rilis saat ini:
 
   ```jsonc
-  "workers_dev": true,
+  "workers_dev": false,
   "vars": {
     "APP_ORIGIN": "https://srikandibatanghari.co.id",
     "MEDIA_BASE_URL": "https://media.srikandibatanghari.co.id"
@@ -60,7 +60,7 @@ Aturan keras: tidak ada `--force` pada seed, tidak ada email admin, secret, atau
   ]
   ```
 
-  `www` hanya dialihkan 301 ke apex oleh `applyHostPolicy`. **`"workers_dev": true` harus ditulis eksplisit**: bila `routes` ada dan `workers_dev` tidak ditulis, Wrangler memakai bawaan `false` dan alamat workers.dev mati pada deploy pertama, sehingga jaring pengaman tidak ada. Nilainya dibalik ke `false` di langkah 9. Selama `true`: `APP_ORIGIN` tetap domain produksi sehingga canonical, hreflang, dan sitemap di alamat workers.dev menunjuk ke domain produksi, `robots.txt` di sana `Disallow: /`, dan header `noindex` tetap dikirim. Admin dan login **hanya berfungsi di domain produksi** (cek Origin dan cookie dikunci ke `APP_ORIGIN`); jangan menguji login di workers.dev.
+  `www` dialihkan 301 ke apex oleh `applyHostPolicy`. `workers_dev` dimatikan pada 16 Desember 2026; alamat produksi hanya domain kustom. Admin dan login hanya berfungsi di domain produksi (Origin dan cookie dikunci ke `APP_ORIGIN`). Deploy artefak Astro menggunakan `apps/web/dist/server/wrangler.json` setelah `pnpm build`; deploy langsung dengan konfigurasi sumber `apps/web/wrangler.jsonc` gagal karena modul virtual Astro belum dibundel.
 - [x] **[Asisten]** `pnpm audit` bersih, 1.116 tes lulus, build dan `wrangler deploy --dry-run` berhasil (15 Desember 2026). Domain, URL media, dan ID D1 ikut dalam hasil build. `pnpm install --frozen-lockfile` tidak diulang karena lockfile tidak berubah.
 - [ ] **[Asisten]** Commit konfigurasi (pesan mis. `chore(deploy): production ids and custom domains`).
 
@@ -109,8 +109,8 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
   Harapan: `Success! Uploaded secret ...`. Tanpa `GOOGLE_CLIENT_ID` atau `GOOGLE_CLIENT_SECRET`, `/api/auth/google` menjawab **503** `{"error":{"code":"oauth_not_configured"}}` (gagal keras, tanpa cookie); tanpa `ADMIN_EMAILS` tidak ada yang bisa masuk (gagal tertutup, `?error=forbidden`).
 - [x] **[Asisten]** `/api/auth/google` terverifikasi 302 ke `accounts.google.com`, Client ID terisi dan callback tepat `https://srikandibatanghari.co.id/api/auth/google/callback`. Login end-to-end tetap perlu diuji pemilik.
 - [x] **[Asisten]** `bash scripts/smoke.sh https://srikandibatanghari.co.id --drafts` menghasilkan `ALL OK` pada 15 Desember 2026 (resolver lokal masih tertinggal; pengujian memakai DNS publik Cloudflare).
-- [ ] **[Asisten]** Header dan domain (pemeriksaan HTTP otomatis lulus; konsol peramban dan beberapa header tambahan masih perlu diperiksa):
-  - **Prarilis:** `PRE_RELEASE_NO_INDEX=true` membuat domain utama mengirim `X-Robots-Tag: noindex` (terverifikasi 15 Desember 2026). **Sebelum tayang final**, hapus flag ini dari `apps/web/wrangler.jsonc`, build dan deploy ulang; lalu `curl -sI https://srikandibatanghari.co.id/ | grep -i x-robots-tag` harus **tanpa keluaran**.
+- [ ] **[Asisten]** Header dan domain (pemeriksaan HTTP otomatis lulus; konsol peramban masih perlu diperiksa):
+  - **16 Desember 2026:** `PRE_RELEASE_NO_INDEX` dihapus, build dan deploy berhasil. `/` dan `/en/` menjawab 200 tanpa `X-Robots-Tag: noindex`; `/admin/login` tetap `noindex`. `robots.txt` mengizinkan situs publik, melarang `/admin` dan `/api`, serta mencantumkan sitemap.
   - `curl -sI https://srikandibatanghari.co.id/ | grep -iE 'strict-transport|content-security'` → HSTS dan CSP ada; sama untuk `/admin/`.
   - `curl -sI "https://www.srikandibatanghari.co.id/layanan?a=1"` → `301`, `location: https://srikandibatanghari.co.id/layanan?a=1` (tanda kutip wajib di zsh).
   - `curl -s https://srikandibatanghari.co.id/robots.txt` → memuat `Disallow: /admin`, `Disallow: /api`, dan `Sitemap: https://srikandibatanghari.co.id/sitemap.xml` (bukan `Disallow: /`).
@@ -125,7 +125,7 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
 
 ## 9. Penguncian setelah tayang
 
-- [ ] **[Asisten]** Matikan alamat workers.dev: ubah `"workers_dev": true` menjadi `false` di `apps/web/wrangler.jsonc`, `pnpm build`, `pnpm exec wrangler deploy`. Harapan: `https://srikandibatanghari.<subdomain>.workers.dev/` tidak lagi menjawab. Commit.
+- [x] **[Asisten]** `workers_dev` dimatikan pada 16 Desember 2026. Build dan deploy memakai `dist/server/wrangler.json`; alamat `https://srikandibatanghari.srikandibatangharidev.workers.dev/` menjawab 404, sedangkan apex 200 dan `www` 301 ke apex. Commit dicatat bersama perubahan `noindex`.
 - [ ] **[Pemilik + Asisten]** WAF/rate limit Cloudflare di zona (Security, WAF, Rate limiting rules): aturan untuk `URI Path` diawali `/api/auth/`, mis. 20 permintaan per 10 detik per IP, aksi Block. Alasan: pembatas bawaan aplikasi (10 per menit per IP, tabel `rate_limit` di D1) menulis ke D1 pada setiap permintaan, jadi banjir permintaan bisa menghabiskan kuota tulis D1; WAF menahannya sebelum Worker. Batas angka mengikuti paket.
 - [ ] **[Pemilik]** Pantau: Worker, Observability atau `wrangler tail` seminggu pertama; Cloudflare, Analytics.
 - Cron mingguan berjalan Senin 02.00 WIB dan menyimpan delapan cadangan terbaru. Jika ada suntingan CMS selama ekspor, proses mencoba sekali lagi. Jadwalkan perubahan SQL manual di luar waktu ini. Setelah ekspor berhasil, cron membersihkan sesi kedaluwarsa dan penghitung `rate_limit` berumur lebih dari 24 jam.
@@ -136,7 +136,7 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
 - [ ] **[Pemilik]** Unggah foto asli (Galeri, Armada, Layanan, logo klien bila ada) lewat admin. Foto 6 dikonfirmasi milik perusahaan sebelum dipajang.
 - [ ] **[Pemilik]** Cek "siap tayang" (spec bagian 5.3): nama, tagline, logo, kontak (WhatsApp dan email), tiga layanan, daftar armada, area layanan, dan klien terisi dalam Bahasa Indonesia dan disetujui. Klien tayang **hanya** bila klien mengizinkan. Bagian yang masih kosong (alamat, telepon, tahun berdiri, legalitas) otomatis tersembunyi.
 - [x] **[Pemilik]** Semua item daftar dipublikasikan lewat admin pada 15 Desember 2026. Pembacaan D1 produksi mengonfirmasi 3 layanan, 2 armada, 4 area, 3 industri, 11 klien, dan 5 foto galeri berstatus `published`, tanpa item draf.
-- [x] **[Asisten]** `bash scripts/smoke.sh https://srikandibatanghari.co.id --published` menghasilkan `ALL OK` pada 15 Desember 2026: seluruh halaman daftar, tiga detail layanan dalam dua bahasa, sitemap, robots, dan health merespons sesuai harapan. Sembilan URL media unik di beranda/galeri merespons 200 dengan tipe gambar. Header halaman utama masih mengirim `X-Robots-Tag: noindex` selama prarilis.
+- [x] **[Asisten]** `bash scripts/smoke.sh https://srikandibatanghari.co.id --published` menghasilkan `ALL OK` pada 15 dan 16 Desember 2026: seluruh halaman daftar, tiga detail layanan dalam dua bahasa, sitemap, robots, dan health merespons sesuai harapan. Sembilan URL media unik di beranda/galeri merespons 200 dengan tipe gambar. Pada 16 Desember, `noindex` publik dilepas atas permintaan pemilik.
 - [ ] **[Pemilik]** Uji di **ponsel nyata** (Android dan iPhone bila ada) lewat jaringan seluler: `/`, `/en/`, animasi mulus (kriteria POC 7), tombol WhatsApp membuka `wa.me` dengan nomor benar, email, galeri.
 - [ ] **[Asisten]** Lighthouse mobile (Chrome DevTools) pada `/` dan satu halaman layanan; catat skor Performance, SEO, Accessibility. Harapan SEO dan Accessibility tinggi; temuan dicatat sebagai tugas lanjutan, bukan penghambat tayang kecuali berat.
 - [ ] **[Pemilik]** Daftarkan situs di Google Search Console (verifikasi lewat TXT DNS di Cloudflare) dan kirim `https://srikandibatanghari.co.id/sitemap.xml`.
