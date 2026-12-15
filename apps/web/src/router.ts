@@ -77,5 +77,6 @@ export async function routeRequest(r: Request, e: Env, c: ExecutionContext, d: D
       response.headers.set("Cache-Control", "no-store");
     }
   }
+  if (e.PRE_RELEASE_NO_INDEX === "true") response.headers.set("X-Robots-Tag", "noindex");
   return response;
 }

@@ -110,7 +110,7 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
 - [x] **[Asisten]** `/api/auth/google` terverifikasi 302 ke `accounts.google.com`, Client ID terisi dan callback tepat `https://srikandibatanghari.co.id/api/auth/google/callback`. Login end-to-end tetap perlu diuji pemilik.
 - [x] **[Asisten]** `bash scripts/smoke.sh https://srikandibatanghari.co.id --drafts` menghasilkan `ALL OK` pada 15 Desember 2026 (resolver lokal masih tertinggal; pengujian memakai DNS publik Cloudflare).
 - [ ] **[Asisten]** Header dan domain (pemeriksaan HTTP otomatis lulus; konsol peramban dan beberapa header tambahan masih perlu diperiksa):
-  - `curl -sI https://srikandibatanghari.co.id/ | grep -i x-robots-tag` → **tanpa keluaran** (tidak ada `noindex` di domain utama).
+  - **Prarilis:** `PRE_RELEASE_NO_INDEX=true` membuat domain utama mengirim `X-Robots-Tag: noindex` (terverifikasi 15 Desember 2026). **Sebelum tayang final**, hapus flag ini dari `apps/web/wrangler.jsonc`, build dan deploy ulang; lalu `curl -sI https://srikandibatanghari.co.id/ | grep -i x-robots-tag` harus **tanpa keluaran**.
   - `curl -sI https://srikandibatanghari.co.id/ | grep -iE 'strict-transport|content-security'` → HSTS dan CSP ada; sama untuk `/admin/`.
   - `curl -sI "https://www.srikandibatanghari.co.id/layanan?a=1"` → `301`, `location: https://srikandibatanghari.co.id/layanan?a=1` (tanda kutip wajib di zsh).
   - `curl -s https://srikandibatanghari.co.id/robots.txt` → memuat `Disallow: /admin`, `Disallow: /api`, dan `Sitemap: https://srikandibatanghari.co.id/sitemap.xml` (bukan `Disallow: /`).

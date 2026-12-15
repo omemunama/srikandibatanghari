@@ -7,7 +7,8 @@
   "workers_dev": true,
   "vars": {
     "APP_ORIGIN": "https://srikandibatanghari.co.id",
-    "MEDIA_BASE_URL": "https://media.srikandibatanghari.co.id"
+    "MEDIA_BASE_URL": "https://media.srikandibatanghari.co.id",
+    "PRE_RELEASE_NO_INDEX": "true"
   },
   "routes": [
     { "pattern": "srikandibatanghari.co.id", "custom_domain": true },

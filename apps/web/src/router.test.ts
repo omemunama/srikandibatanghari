@@ -35,6 +35,11 @@ function setup(extraEnv: Record<string, unknown> = {}) {
 }
 
 describe("routeRequest", () => {
+  it("marks the production preview noindex until content is approved", async () => {
+    const { env, call } = setup();
+    env.PRE_RELEASE_NO_INDEX = "true";
+    expect((await call("/", "https://srikandibatanghari.co.id")).headers.get("X-Robots-Tag")).toBe("noindex");
+  });
   it("routes /api/health to api", async () => {
     const { api, astro, call } = setup();
     expect(await (await call("/api/health")).text()).toBe("api");

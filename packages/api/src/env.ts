@@ -8,4 +8,5 @@ export type Env = {
   ADMIN_EMAILS: string;
   APP_ORIGIN: string;
   MEDIA_BASE_URL: string;
+  PRE_RELEASE_NO_INDEX?: string;
 };
