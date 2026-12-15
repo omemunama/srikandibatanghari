@@ -261,6 +261,7 @@ export function SingletonForm({ kind, item }: Props) {
                   <MediaPicker
                     id={a.id}
                     labelledBy={labelId}
+                    fit={kind === 'settings' && path === 'logoMediaId' ? 'contain' : 'cover'}
                     value={(field.value as number | null | undefined) ?? null}
                     onChange={(next) => field.onChange(next)}
                     invalid={!!a['aria-invalid']}

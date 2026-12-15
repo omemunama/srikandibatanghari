@@ -35,6 +35,7 @@ type Props = {
   onChange: (id: number | null) => void
   invalid?: boolean
   describedBy?: string
+  fit?: 'cover' | 'contain'
 }
 
 /** Thrown for problems found before anything is sent; the text is already Indonesian. */
@@ -66,7 +67,7 @@ function dimensions(item: MediaItem): string {
  * resizeImage first. The item's alternative text is a separate text field of
  * the form (it is per item and per language, not part of the media row).
  */
-export function MediaPicker({ id, labelledBy, value, onChange, invalid, describedBy }: Props) {
+export function MediaPicker({ id, labelledBy, value, onChange, invalid, describedBy, fit = 'cover' }: Props) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -100,7 +101,7 @@ export function MediaPicker({ id, labelledBy, value, onChange, invalid, describe
       <div className="flex items-center gap-4">
         <div className={cn('grid size-24 shrink-0 place-items-center overflow-hidden rounded-md border bg-muted text-xs text-muted-foreground', invalid ? 'border-destructive' : 'border-border')}>
           {selected ? (
-            <img src={selected.url} alt="Gambar terpilih" className="size-full object-cover" />
+            <img src={selected.url} alt="Gambar terpilih" className={cn('size-full', fit === 'contain' ? 'object-contain p-2' : 'object-cover')} />
           ) : value !== null ? (
             <span>Gambar #{value}</span>
           ) : (
@@ -173,7 +174,7 @@ export function MediaPicker({ id, labelledBy, value, onChange, invalid, describe
                       item.id === value ? 'border-primary' : 'border-transparent hover:border-border',
                     )}
                   >
-                    <img src={item.url} alt="" loading="lazy" className="size-full object-cover" />
+                    <img src={item.url} alt="" loading="lazy" className={cn('size-full', fit === 'contain' ? 'object-contain p-2' : 'object-cover')} />
                   </button>
                 </li>
               ))}
