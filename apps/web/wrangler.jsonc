@@ -4,6 +4,15 @@
   "main": "./src/worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "vars": {
+    "APP_ORIGIN": "https://srikandibatanghari.co.id",
+    "MEDIA_BASE_URL": "https://media.srikandibatanghari.co.id"
+  },
+  "routes": [
+    { "pattern": "srikandibatanghari.co.id", "custom_domain": true },
+    { "pattern": "www.srikandibatanghari.co.id", "custom_domain": true }
+  ],
   "assets": {
     "binding": "ASSETS",
     "directory": "./dist",
@@ -13,16 +22,14 @@
     {
       "binding": "DB",
       "database_name": "sbi-db",
-      // Placeholder. Replace with the real id from `wrangler d1 create sbi-db` when the
-      // production database is provisioned (launch task). Local dev ignores this value.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Production database sbi-db. Local dev uses Wrangler's local D1 storage.
+      "database_id": "6c9ff685-772d-4b0c-968b-efc5d9938117",
       "migrations_dir": "../../packages/core/migrations"
     }
   ],
   "r2_buckets": [
     {
-      // Uploaded images (media/<yyyy>/<uuid>.<ext>). Placeholder name; create the bucket with
-      // `wrangler r2 bucket create sbi-media` at launch. Local dev uses Wrangler's simulated R2.
+      // Uploaded images (media/<yyyy>/<uuid>.<ext>). Local dev uses Wrangler's simulated R2.
       // Never enable public listing; production serves objects via the media subdomain.
       "binding": "MEDIA",
       "bucket_name": "sbi-media"
@@ -30,8 +37,7 @@
     {
       // Weekly D1 exports (backups/YYYY-MM-DD.json, newest 8 kept). A SEPARATE bucket on purpose:
       // the media subdomain exposes the whole media bucket publicly, and a backup holds the audit
-      // log and all content. Never attach a custom domain or enable r2.dev on it. Placeholder name;
-      // create it with `wrangler r2 bucket create sbi-backups` at launch.
+      // log and all content. Never attach a custom domain or enable r2.dev on it.
       "binding": "BACKUPS",
       "bucket_name": "sbi-backups"
     }

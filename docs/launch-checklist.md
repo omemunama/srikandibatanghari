@@ -8,15 +8,15 @@ Aturan keras: tidak ada `--force` pada seed, tidak ada email admin, secret, atau
 
 ## 0. Keputusan di muka
 
-- [ ] **[Pemilik]** Workers **Paid** (US$5/bulan): POC mengukur CPU p95 sekitar 40 ms per halaman, di atas batas 10 ms paket Free. Rekomendasi: Paid. Dasbor: Workers & Pages, Plans.
-- [ ] **[Pemilik]** Database: **buat baru `sbi-db` (rekomendasi)** atau pakai ulang `sbi-db-poc`. `sbi-db-poc` berisi seed lama dengan semua item berstatus **Published**, tagline lama, dan entri audit `seed@content.local`; seed ulang tidak menimpanya (jenis daftar yang sudah punya baris dilewati; Pengaturan dan Tentang Kami hanya ditulis sekali). Bila tetap dipakai ulang: ubah semua item kembali ke Draft dan perbarui Tagline di admin (Pengaturan Perusahaan).
-- [ ] **[Pemilik + Asisten]** Letak id Cloudflare nyata: **rekomendasi: tulis langsung di `apps/web/wrangler.jsonc` dan commit** (id D1 bukan rahasia; tanpa berkas tersembunyi, deploy bisa diulang dari repo). Alternatif: overlay yang diabaikan git seperti POC (`wrangler.poc.jsonc`), tetapi id hilang bila mesin berganti. Saat ini repo masih berisi placeholder (`00000000-0000-0000-0000-000000000000`); ini keputusan pemilik dan lead.
+- [x] **[Pemilik]** Gunakan **Workers Free**, sesuai koreksi pemilik pada 15 Desember 2026. Zona domain juga memakai paket Free. Tidak ada langkah upgrade Workers. Hasil POC CPU lama masih perlu ditindaklanjuti dengan pengukuran ulang dan optimasi sebelum release.
+- [x] **[Pemilik]** Database produksi baru `sbi-db` dibuat terpisah dari `sbi-db-poc` pada 15 Desember 2026.
+- [x] **[Asisten]** ID D1 nyata dipasang di `apps/web/wrangler.jsonc`. Commit konfigurasi masih menunggu langkah 5.
 - [ ] **[Pemilik]** Siapkan daftar email Google admin (tidak diasumsikan; hanya dipakai di langkah 7b).
 
 ## 1. Akun Cloudflare: R2 dan paket
 
-- [ ] **[Pemilik]** Dasbor Cloudflare, Storage & databases, **R2**: aktifkan (minta metode pembayaran). Tanpa ini perintah R2 gagal dengan kode 10042.
-- [ ] **[Pemilik]** Upgrade ke Workers Paid (butir 0).
+- [x] **[Pemilik]** R2 aktif; dasbor menampilkan `sbi-media` dan `sbi-backups` pada 15 Desember 2026.
+- [ ] **[Pemilik]** Pastikan paket akun tetap **Workers Free** di Workers & Pages, Plans. Aktivasi R2 terpisah dari paket Workers; penggunaan R2 mengikuti kuota dan tarifnya sendiri.
 - [ ] **[Asisten]** Periksa: `pnpm exec wrangler r2 bucket list`. Harapan: daftar (boleh kosong), bukan galat 10042.
 
 ## 2. DNS lama dan email (SEBELUM nameserver dipindah)
@@ -31,18 +31,18 @@ Aturan keras: tidak ada `--force` pada seed, tidak ada email admin, secret, atau
 
 - [ ] **[Pemilik]** Dasbor: Add a domain, `srikandibatanghari.co.id`, paket Free. Cloudflare memindai record; **bandingkan satu per satu dengan ekspor langkah 2** dan tambahkan yang kurang. MX dan record host email (mis. `mail`) harus **DNS only** (awan abu-abu), bukan proxied. Catat dua nameserver yang diberikan.
 - [ ] **[Pemilik]** Hapus A/AAAA/CNAME **apex dan `www`** yang menunjuk situs lama (jangan sentuh MX/TXT); domain kustom Worker tidak bisa dipasang bila sudah ada record bentrok.
-- [ ] **[Pemilik]** Di Rumahweb, ganti nameserver ke dua nameserver Cloudflare. **Peringatan: situs lama mati (atau menjawab galat) sejak nameserver berpindah sampai deploy pertama di langkah 8; ini wajar dan sudah diperhitungkan.** Jika perlu, lakukan di jam sepi. Tunggu status zona **Active** (menit sampai 24 jam).
+- [x] **[Pemilik]** Nameserver Rumahweb diganti ke `derek.ns.cloudflare.com` dan `tessa.ns.cloudflare.com`; dasbor Cloudflare menampilkan "Your domain is now protected by Cloudflare" pada 15 Desember 2026.
 - [ ] **[Pemilik]** Kirim ulang email uji masuk dan keluar. Harapan: tetap berjalan. Bila gagal: periksa MX/TXT dan awan abu-abu sebelum lanjut.
 - [ ] **[Pemilik]** Zona, SSL/TLS: mode **Full (strict)**; Edge Certificates: **Always Use HTTPS** aktif, **Minimum TLS 1.2**. Jangan aktifkan HSTS preload.
-- [ ] **[Asisten]** Catat **Zone ID** (dasbor, Overview, kolom kanan) untuk langkah 4.
+- [x] **[Asisten]** Zone ID diperoleh dari pengaturan custom domain R2 dan diverifikasi lewat Wrangler.
 
 ## 4. Sumber daya Cloudflare (sebelum deploy pertama)
 
 - [ ] **[Asisten]** Bucket cadangan **tanpa akses publik apa pun**: `pnpm exec wrangler r2 bucket create sbi-backups`. Harapan: `Created bucket 'sbi-backups'`. Jangan jalankan `domain add` atau `dev-url enable` padanya.
-- [ ] **[Asisten]** Bucket media: `pnpm exec wrangler r2 bucket create sbi-media`.
-- [ ] **[Asisten]** Domain media (butuh zona Active): `pnpm exec wrangler r2 bucket domain add sbi-media --domain media.srikandibatanghari.co.id --zone-id <ZONE_ID> --min-tls 1.2`. Lalu pastikan `r2.dev` mati: `pnpm exec wrangler r2 bucket dev-url get sbi-media` (harapan: disabled; bila tidak, `... dev-url disable sbi-media`). Periksa juga `sbi-backups`: `dev-url get sbi-backups` harus disabled.
-- [ ] **[Asisten]** Database: `pnpm exec wrangler d1 create sbi-db --location apac`. Salin `database_id` dari keluarannya.
-- [ ] **[Asisten]** Time Travel: `pnpm exec wrangler d1 time-travel info sbi-db`. Harapan: menampilkan bookmark saat ini (aktif otomatis; retensi 7 hari di paket Free, 30 hari di Paid, yang disyaratkan di langkah 1). Catat tanggalnya.
+- [x] **[Asisten]** Bucket `sbi-media` tersedia; 9 objek awal telah diunggah.
+- [x] **[Pemilik + Asisten]** `media.srikandibatanghari.co.id` terhubung ke `sbi-media`, status Active dan akses Enabled (15 Desember 2026). Minimum TLS dinaikkan ke 1.2; `r2.dev` pada `sbi-media` dan `sbi-backups` terverifikasi disabled. Satu foto teruji 200 `image/jpeg` lewat HTTPS.
+- [x] **[Asisten]** Database `sbi-db` tersedia; ID sudah diverifikasi lewat Wrangler dan dicatat di konfigurasi produksi.
+- [x] **[Asisten]** Time Travel `sbi-db` aktif; bookmark saat ini terverifikasi lewat Wrangler pada 15 Desember 2026 (retensi 7 hari di paket Free).
 
 ## 5. Konfigurasi di repo (cabang rilis; menyentuh `apps/web/wrangler.jsonc`)
 
@@ -61,15 +61,15 @@ Aturan keras: tidak ada `--force` pada seed, tidak ada email admin, secret, atau
   ```
 
   `www` hanya dialihkan 301 ke apex oleh `applyHostPolicy`. **`"workers_dev": true` harus ditulis eksplisit**: bila `routes` ada dan `workers_dev` tidak ditulis, Wrangler memakai bawaan `false` dan alamat workers.dev mati pada deploy pertama, sehingga jaring pengaman tidak ada. Nilainya dibalik ke `false` di langkah 9. Selama `true`: `APP_ORIGIN` tetap domain produksi sehingga canonical, hreflang, dan sitemap di alamat workers.dev menunjuk ke domain produksi, `robots.txt` di sana `Disallow: /`, dan header `noindex` tetap dikirim. Admin dan login **hanya berfungsi di domain produksi** (cek Origin dan cookie dikunci ke `APP_ORIGIN`); jangan menguji login di workers.dev.
-- [ ] **[Asisten]** `pnpm install --frozen-lockfile && pnpm audit && pnpm test && pnpm build`. Harapan: tes hijau (1047+ tes), build selesai. Temuan `pnpm audit`: nilai tingkat keparahannya dan apakah paket itu terpakai di runtime. **high/critical menahan deploy sampai ditriase** (perbarui paket atau catat alasan di `docs/security-checklist.md` bagian 5); moderate/low tidak menahan, cukup dicatat. Lalu `grep -E 'custom_domain|workers_dev|APP_ORIGIN|MEDIA_BASE_URL|database_id' apps/web/dist/server/wrangler.json`: semuanya ikut terbawa (`workers_dev` bernilai `true`), `database_id` bukan angka nol. Jika ada nilai yang belum terbawa, perbaiki konfigurasi sumber dan ulangi build sebelum deploy.
+- [x] **[Asisten]** `pnpm audit` bersih, 1.116 tes lulus, build dan `wrangler deploy --dry-run` berhasil (15 Desember 2026). Domain, URL media, dan ID D1 ikut dalam hasil build. `pnpm install --frozen-lockfile` tidak diulang karena lockfile tidak berubah.
 - [ ] **[Asisten]** Commit konfigurasi (pesan mis. `chore(deploy): production ids and custom domains`).
 
 ## 6. Migrasi dan seed D1 remote
 
 Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item daftar sebagai **Draft** (tidak terlihat publik), tetapi **Pengaturan Perusahaan dan Tentang Kami langsung tayang** begitu situs hidup (tanpa status draf).
 
-- [ ] **[Asisten]** `pnpm exec wrangler d1 migrations apply DB --remote`. Harapan: `0000_init.sql` berstatus applied (konfirmasi `y`).
-- [ ] **[Asisten]** Buat SQL awal di database lokal sementara yang baru dimigrasikan. Impor SQL **satu kali ke database produksi yang kosong**. Jalankan dari akar repo.
+- [x] **[Pemilik]** Migrasi `0000_init.sql` diterapkan ke `sbi-db`; `migrations list` menunjukkan tidak ada migrasi tersisa.
+- [x] **[Asisten]** SQL awal dibuat di database lokal sementara dan diimpor satu kali ke database produksi yang kosong. Semua item daftar diverifikasi berstatus `draft`.
 
   ```text
   SCRATCH=$(mktemp -d)
@@ -80,7 +80,7 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
 
   Harapan: tanpa galat. Cek: `pnpm exec wrangler d1 execute DB --remote --command "select status, count(*) from service group by status"` menunjukkan 3 baris `draft`.
 - [ ] **[Asisten]** Bila database produksi sudah berisi data, lewati impor SQL. Periksa konten, tagline, serta status terbit di admin. Perilaku melewati jenis yang sudah terisi hanya berlaku saat menjalankan layanan seed secara langsung.
-- [ ] **[Asisten]** Foto tidak ikut seed SQL di atas. Foto dan logo diisi terpisah oleh skrip ini, setelah bucket `sbi-media` ada (langkah 4) dan seed teks selesai. Hanya menambah, tidak pernah menghapus. **Jangan diulang setelah pemilik mengubah foto di admin**: ulangan memasang kembali foto yang sudah dikosongkan pemilik dan membuat ulang 5 draf Galeri bila semua item Galeri dihapus. Dari akar repo:
+- [x] **[Asisten]** Foto dan logo diisi terpisah setelah seed teks. Terverifikasi: 9 baris media, 5 galeri draf, 3 layanan dan 2 armada memiliki foto, serta logo terpasang. **Jangan diulang setelah pemilik mengubah foto di admin**: ulangan memasang kembali foto yang sudah dikosongkan pemilik dan membuat ulang 5 draf Galeri bila semua item Galeri dihapus. Dari akar repo:
 
   ```text
   bash scripts/prepare-assets.sh                     # mengisi .local-assets/ dari folder assets/
@@ -92,7 +92,7 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
 
 ## 7. Klien OAuth Google (7a, sebelum deploy)
 
-- [ ] **[Pemilik]** Google Cloud Console (akun Google proyek, yang dipakai login Wrangler), APIs & Services, Credentials: buat **OAuth client ID** tipe Web application **khusus production**, terpisah dari klien lokal. Authorized redirect URI: **`https://srikandibatanghari.co.id/api/auth/google/callback`** (persis, tanpa garis miring akhir). Simpan Client ID dan Client Secret di pengelola kata sandi. Secrets baru dipasang di langkah 8 (7b), setelah Worker ada.
+- [x] **[Pemilik]** OAuth client tipe Web application khusus produksi dibuat pada 15 Desember 2026. Redirect URI yang diinstruksikan: **`https://srikandibatanghari.co.id/api/auth/google/callback`**. URI dan pengaturan client perlu diverifikasi sebelum uji login; Client ID dan Client Secret disimpan pribadi, lalu dipasang di langkah 8.
 
 
 ## 8. Deploy pertama, secrets (7b), dan verifikasi
@@ -119,7 +119,7 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
 - [ ] **[Pemilik]** Login: buka `https://srikandibatanghari.co.id/admin/`, masuk dengan email di allowlist. Harapan: masuk ke dasbor. Coba satu akun Google lain: harapan kembali ke login dengan pesan ditolak (`?error=forbidden`), tanpa sesi.
 - [ ] **[Pemilik + Asisten]** Media: unggah satu foto di admin (Galeri). Salin URL gambar; harapan berawalan `https://media.srikandibatanghari.co.id/media/...`. `curl -sI <url>` → `200`, `content-type: image/...`, `x-content-type-options: nosniff`. Bukti tanpa Worker: jalankan `pnpm exec wrangler tail srikandibatanghari` di terminal lain, buka URL gambar itu; **tidak muncul** kejadian untuk permintaannya. Hapus foto uji bila bukan konten sebenarnya.
 - [ ] **[Asisten]** Cadangan: tunggu cron pertama (Minggu 19:00 UTC; tidak ada pemicu manual yang diuji), lalu `pnpm exec wrangler r2 object get sbi-backups/backups/<YYYY-MM-DD>.json --remote --file /tmp/backup.json` dan periksa `rowCounts` di berkas itu cocok dengan isi D1.
-- [ ] **[Asisten]** Pengukuran ulang CPU produksi setelah Paid aktif dan foto terpasang (`wrangler tail --format json`, cara di `docs/poc-report.md`).
+- [ ] **[Asisten]** Pengukuran ulang CPU pada Workers Free dengan konten dan foto produksi sebelum release; cakup halaman publik, alur admin, dan cron backup. Target p95 CPU halaman publik < 10 ms serta tidak ada galat batas sumber daya. Jika belum terpenuhi, optimalkan dan uji ulang tanpa upgrade paket (`wrangler tail --format json`, cara di `docs/poc-report.md`).
 
 ## 9. Penguncian setelah tayang
 
@@ -144,7 +144,7 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
 - [ ] **[Asisten]** Perbarui `docs/poc-report.md` kriteria 5 dan 9 (login Google dan media) dengan hasil langkah 8, dan `docs/security-checklist.md` bagian 4 (centang).
 - [ ] **[Asisten]** Tag rilis awal setelah semua di atas hijau: `git tag -a v1.0.0 -m "Rilis awal srikandibatanghari.co.id"`. Dorong ke remote hanya atas persetujuan pemilik.
 - [ ] **[Pemilik]** Hapus sumber daya POC **hanya bila** database baru `sbi-db` dibuat di langkah 4 dan `apps/web/wrangler.jsonc` menunjuk ke id-nya. **Sebelum menghapus, konfirmasi database_id mana yang hidup di `apps/web/wrangler.jsonc`** dan bandingkan dengan `pnpm exec wrangler d1 list`: id yang dipakai produksi tidak boleh sama dengan id `sbi-db-poc`. **Bila `sbi-db-poc` dipakai ulang sebagai produksi (butir 0), LEWATI langkah ini sepenuhnya**: itu database produksi dan penghapusan tidak bisa dibatalkan. Bila aman: `pnpm exec wrangler delete --config wrangler.poc.jsonc` dan `pnpm exec wrangler d1 delete sbi-db-poc` (cara lengkap di `docs/poc-report.md`, "Cara membongkar").
-- [ ] **[Pemilik]** Jadwalkan **latihan pemulihan** (sekali, lalu tiap triwulan): unduh cadangan terbaru (`r2 object get ... --remote`), pastikan `rowCounts` masuk akal, dan latih pemulihan ke database uji (bukan produksi). Catatan: **belum ada skrip pemulihan dari JSON**; jalur utama pemulihan dalam jendela retensi (30 hari di Paid; 7 hari bila turun ke Free) adalah D1 Time Travel (`wrangler d1 time-travel restore sbi-db --timestamp=<RFC3339>`; catat bookmark dari `info` sebelum memulihkan). Berkas JSON adalah cadangan lapis kedua dan perlu skrip impor bila dibutuhkan.
+- [ ] **[Pemilik]** Jadwalkan **latihan pemulihan** (sekali, lalu tiap triwulan): unduh cadangan terbaru (`r2 object get ... --remote`), pastikan `rowCounts` masuk akal, dan latih pemulihan ke database uji (bukan produksi). Catatan: **belum ada skrip pemulihan dari JSON**; jalur utama pemulihan dalam jendela retensi (7 hari pada Workers Free) adalah D1 Time Travel (`wrangler d1 time-travel restore sbi-db --timestamp=<RFC3339>`; catat bookmark dari `info` sebelum memulihkan). Berkas JSON adalah cadangan lapis kedua dan perlu skrip impor bila dibutuhkan.
 
 ## Bila ada yang gagal
 

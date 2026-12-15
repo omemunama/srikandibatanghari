@@ -21,7 +21,7 @@
 - Kontak hanya WhatsApp dan email; **tanpa formulir**, tanpa Turnstile di Phase 1. Nomor WhatsApp `087872611698` → `https://wa.me/6287872611698`.
 - Di luar Phase 1: artikel, portofolio, animasi 3D, formulir kontak, peran admin tambahan.
 - Warna brand hijau `#008352`. Hero tidak dibangun dari satu foto layar penuh (foto asli beresolusi rendah, lebar maksimum 1265 px).
-- Hosting Workers Free; naik ke Workers Paid bila POC menunjukkan p95 CPU tidak di bawah 10 ms (sudah disetujui pemilik).
+- Hosting **Workers Free**, sesuai koreksi pemilik 15 Desember 2026. Jika p95 CPU belum di bawah 10 ms, optimalkan dan uji ulang; upgrade bukan bagian rencana release.
 - Dua lingkungan saja: lokal dan production. Tanpa staging dan tanpa CI/CD; deploy lewat Wrangler. Migrasi diuji di D1 lokal dulu.
 - Domain `srikandibatanghari.co.id`; `www` dialihkan ke domain utama. Akun Cloudflare dan Google Cloud: `srikandibatangharidev@gmail.com`.
 - Keamanan (spec bagian 9): sanitasi HTML Tiptap di server, CSP, cookie `HttpOnly` + `Secure` + `SameSite`, cek `Origin` pada request mengubah data, allowlist email admin + `email_verified`, validasi upload (MIME, ukuran, tanpa SVG), rate limiting login dan upload, audit log, secrets lewat `wrangler secret` (`.dev.vars` tidak di-commit), ekspor D1 berkala.
@@ -167,7 +167,7 @@ scripts/               smoke.sh prepare-assets.sh
 - [ ] **Step 3:** Panggil skill `frontend-design` dengan masukan: palet berbasis `#008352`, tipografi, bahasa animasi GSAP (parallax, scroll animation, page transition), hero tanpa foto layar penuh, foto dipakai dalam bingkai sedang. Tulis hasilnya di `direction.md` beserta token desain (warna, skala tipografi, spasi).
 - [ ] **Step 4:** Tunjukkan `references.md` dan `direction.md` ke pemilik. **Jangan lanjut ke Task 16 sebelum pemilik menyetujui**; tulis "Disetujui pemilik pada <tanggal>" di `direction.md`. Commit.
 
-### Task 6: Kebijakan host, deploy POC ke workers.dev, dan keputusan Free/Paid (Gerbang 1)
+### Task 6: Kebijakan host, deploy POC ke workers.dev, dan verifikasi Workers Free (Gerbang 1)
 
 **Files:**
 - Create: `apps/web/src/host-policy.ts`, `apps/web/src/host-policy.test.ts`, `docs/poc-report.md`
@@ -180,7 +180,7 @@ scripts/               smoke.sh prepare-assets.sh
 - [ ] **Step 2:** Jalankan → FAIL; implementasikan → PASS. Commit.
 - [ ] **Step 3: [Pemilik]** login Wrangler ke akun `srikandibatangharidev@gmail.com`. Buat D1 (dengan location hint Asia-Pasifik) dan bucket R2 `sbi-media` dan `sbi-backups`; isi ID di `wrangler.jsonc`. Terapkan migrasi dan seed ke remote setelah memastikan `wrangler d1 time-travel info` berjalan.
 - [ ] **Step 4:** Deploy ke `*.workers.dev`. Kirim minimal 200 request ke `/` dan `/en/` (selang 1 detik), lalu baca p95 CPU time dan jumlah round trip D1 per halaman dari Workers Observability/dasbor.
-- [ ] **Step 5:** Tulis `docs/poc-report.md`: p95 CPU `/` dan `/en/`, round trip D1, hasil kriteria POC 1–8 (kriteria 3 dan 4 diukur di sini), dan keputusan: p95 < 10 ms → tetap Free; selain itu → Workers Paid. Kriteria 9 (subdomain media) diverifikasi di Task 22 karena memerlukan domain di Cloudflare.
+- [ ] **Step 5:** Tulis `docs/poc-report.md`: p95 CPU `/` dan `/en/`, round trip D1, hasil kriteria POC 1–8 (kriteria 3 dan 4 diukur di sini), dan kesiapan Workers Free: target p95 < 10 ms; bila belum terpenuhi, catat optimasi yang diperlukan dan uji ulang tanpa upgrade paket. Kriteria 9 (subdomain media) diverifikasi di Task 22 karena memerlukan domain di Cloudflare.
 - [ ] **Step 6:** Bahas laporan dengan pemilik (**Gerbang 1**). Commit.
 
 ### Task 7: Autentikasi admin (Google OAuth, sesi, Origin, rate limit)

@@ -32,7 +32,7 @@ Status dokumen: **stack dan model konten sudah diputuskan; implementasi menunggu
 | Package Manager | pnpm | Dependency management |
 | Testing | Vitest | Automated testing |
 | Deployment | Wrangler | Cloudflare deployment management |
-| Hosting | **Cloudflare Workers** (Free; naik ke Paid bila POC menunjukkan batas CPU tidak cukup) | Hosting website dan backend |
+| Hosting | **Cloudflare Workers Free** | Hosting website dan backend |
 | Architecture | Modular Monolith | Arsitektur modular dengan target satu deployment |
 | Repository | pnpm Monorepo | Pengelolaan frontend, backend dan shared code |
 
@@ -105,7 +105,7 @@ Keduanya menggunakan database dan business logic yang sama, sehingga tidak perlu
 - SSR dengan cache TTL 5 menit: sederhana, tetapi perubahan tertunda hingga 5 menit.
 - Prerender lalu rebuild saat publish: halaman paling cepat, tetapi CMS harus memicu pipeline build dan publish memakan waktu beberapa menit.
 
-**Risiko dan jalan keluar:** setiap kunjungan memakai CPU Worker untuk render. Jika POC menunjukkan render melewati batas CPU Workers Free, pilih salah satu: (1) naik ke Workers Paid, atau (2) tambahkan cache untuk halaman publik dengan mekanisme purge saat publish. Mekanisme purge global untuk opsi (2) belum diverifikasi dan harus dicek lebih dulu bila dipilih. **Keputusan pemilik:** Workers Paid diterima sebagai jalan keluar utama; opsi (2) hanya dipertimbangkan bila Paid kelak ditolak. Pemilik juga pernah menjalankan situs ber-traffic rendah di Cloudflare tanpa masalah; pengukuran POC tetap menjadi penentu.
+**Risiko dan jalan keluar:** setiap kunjungan memakai CPU Worker untuk render. **Keputusan terbaru pemilik, 15 Desember 2026: tetap Workers Free; upgrade bukan bagian release.** Jika pengukuran menunjukkan render melewati batas CPU Free, profilkan jalur render dan query, optimalkan, lalu uji ulang. Cache halaman publik dapat dievaluasi bila diperlukan, tetapi purge global saat publish harus dibuktikan lebih dulu agar konten tetap tampil instan. Cache belum diterapkan; hasil POC lama tidak membuktikan kesiapan versi terbaru pada Free.
 
 Aturan tetap, apa pun pilihannya: halaman admin, draft, session, data pribadi, dan transaksi tidak boleh di-cache.
 
@@ -264,7 +264,7 @@ Layer Hono API dan service layer dipertahankan tipis pada Phase 1. Nilai penuhny
 - **Rate limiting** untuk login dan upload (serta endpoint formulir publik saat ditambahkan).
 - **Audit log** untuk aksi admin (ubah, hapus, publish).
 - **Secrets** lewat `wrangler secret`; `.dev.vars` tidak boleh masuk repository.
-- **Backup D1.** Time Travel selalu aktif (retensi 7 hari di Free, 30 hari di Paid). Tambahkan ekspor berkala ke R2.
+- **Backup D1.** Time Travel selalu aktif (retensi 7 hari pada paket Free yang dipilih). Tambahkan ekspor berkala ke R2.
 - **Dependensi.** Gunakan lockfile pnpm dan audit dependensi secara berkala.
 
 ## 10. Proof of Concept dan Kriteria Lulus
@@ -297,7 +297,7 @@ Belum diputuskan; harus dijawab sebelum dokumen ini menjadi acuan development pe
 
 | Layanan | Paket | Biaya/bulan |
 |---|---|---:|
-| Cloudflare Workers | Free (cadangan: Paid) | Rp0 |
+| Cloudflare Workers | Free | Rp0 |
 | Cloudflare Static Assets | Free | Rp0 |
 | Cloudflare D1 | Free | Rp0 |
 | Cloudflare R2 | Free Tier | Rp0 |
@@ -317,7 +317,7 @@ Batas yang sudah diverifikasi pada dokumentasi Cloudflare:
 | D1 | 5 juta rows read/hari, 100.000 rows written/hari, 5 GB storage (reset 00:00 UTC) |
 | R2 | 10 GB-bulan storage, 1 juta Class A dan 10 juta Class B operasi/bulan, egress gratis |
 
-Jika Workers Paid dibutuhkan, estimasi biaya dasar **± Rp85.000/bulan** (US$5/bulan dengan asumsi kurs Rp17.000/USD), belum termasuk pajak dan kelebihan penggunaan. Angka US$5, kurs, dan syarat metode pembayaran untuk mengaktifkan R2 **belum diverifikasi** dan harus dicek ulang pada dokumentasi resmi sebelum deployment. Biaya payment gateway dan layanan tambahan tidak termasuk.
+Workers tetap memakai paket Free. Aktivasi dan penagihan R2 terpisah dari paket Workers; periksa kuota, tarif, dan syarat aktivasinya sebelum deployment. Target Rp0 bukan jaminan seluruh layanan bebas biaya di luar kuota. Biaya payment gateway dan layanan tambahan tidak termasuk.
 
 - [Workers Pricing](https://developers.cloudflare.com/workers/platform/pricing/)
 - [Workers Limits](https://developers.cloudflare.com/workers/platform/limits/)
@@ -366,6 +366,6 @@ Klien (11): PT Rapisarana Texpro; PT Masurai Energi Utama; PT Babja Energi Sinar
 
 ## Kesimpulan
 
-**Astro SSR + React CSR + Hono + D1 + Cloudflare Workers** adalah pilihan utama untuk kebutuhan ini, dengan keputusan: konten tampil instan setelah publish (tanpa cache), situs dua bahasa, field tetap per jenis konten, kontak lewat WhatsApp dan email, jalur Free atau Paid ditentukan POC, dan keamanan di bagian 9 wajib dipenuhi.
+**Astro SSR + React CSR + Hono + D1 + Cloudflare Workers** adalah pilihan utama untuk kebutuhan ini, dengan keputusan: konten tampil instan setelah publish (tanpa cache), situs dua bahasa, field tetap per jenis konten, kontak lewat WhatsApp dan email, Workers Free dengan kesiapan performa diverifikasi melalui pengukuran, dan keamanan di bagian 9 wajib dipenuhi.
 
 Bukan sekadar membangun company profile, tetapi membangun **Reusable Company Profile Starter Kit** dengan fondasi CMS dan backend yang dapat dikembangkan menjadi aplikasi bisnis tanpa harus mengganti keseluruhan tech stack.
