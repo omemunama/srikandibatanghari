@@ -105,7 +105,7 @@ Keduanya menggunakan database dan business logic yang sama, sehingga tidak perlu
 - SSR dengan cache TTL 5 menit: sederhana, tetapi perubahan tertunda hingga 5 menit.
 - Prerender lalu rebuild saat publish: halaman paling cepat, tetapi CMS harus memicu pipeline build dan publish memakan waktu beberapa menit.
 
-**Risiko dan jalan keluar:** setiap kunjungan memakai CPU Worker untuk render. **Keputusan terbaru pemilik, 15 Desember 2026: tetap Workers Free; upgrade bukan bagian release.** Jika pengukuran menunjukkan render melewati batas CPU Free, profilkan jalur render dan query, optimalkan, lalu uji ulang. Cache halaman publik dapat dievaluasi bila diperlukan, tetapi purge global saat publish harus dibuktikan lebih dulu agar konten tetap tampil instan. Cache belum diterapkan; hasil POC lama tidak membuktikan kesiapan versi terbaru pada Free.
+**Risiko dan jalan keluar:** render Astro pada setiap kunjungan melewati target CPU Workers Free. **Keputusan pemilik, 15 Desember 2026: tetap Workers Free.** Worker kini menyimpan HTML publik anonim di Cache API selama maksimal lima menit dengan nomor revisi `audit_log` pada kunci cache. Setiap perubahan konten CMS menambah audit sehingga permintaan berikutnya memakai kunci baru di semua lokasi; pratinjau, cookie, Authorization, dan query string melewati cache. Header ke browser tetap `no-store`. Uji POC terbaru menunjukkan CPU p95 di bawah 10 ms pada halaman utama yang berulang (lihat `docs/poc-report.md`); pengujian produksi dan cron masih diperlukan.
 
 Aturan tetap, apa pun pilihannya: halaman admin, draft, session, data pribadi, dan transaksi tidak boleh di-cache.
 

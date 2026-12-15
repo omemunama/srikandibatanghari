@@ -11,7 +11,12 @@ export default defineConfig({
   // make it always emit external files under /_astro/ instead. Do not loosen them without also
   // changing the CSP (see docs/security-checklist.md, "Yang harus diverifikasi ulang di Task 16").
   build: { inlineStylesheets: "never" },
-  vite: { plugins: [tailwindcss()], build: { assetsInlineLimit: 0 } },
+  vite: {
+    plugins: [tailwindcss()],
+    // A new Worker build must not reuse HTML from the previous deployment's Cache API entries.
+    define: { __PUBLIC_CACHE_BUILD__: JSON.stringify(Date.now().toString(36)) },
+    build: { assetsInlineLimit: 0 },
+  },
   // Indonesian at /, English at /en/. Keep in sync with src/i18n/locales.ts.
   // /admin and /api never reach Astro: routeRequest (src/router.ts) serves them first.
   i18n: {

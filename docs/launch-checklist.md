@@ -98,6 +98,7 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
 ## 8. Deploy pertama, secrets (7b), dan verifikasi
 
 - [ ] **[Asisten]** `pnpm build`, lalu di `apps/web`: `pnpm exec wrangler deploy`. Harapan: nama Worker `srikandibatanghari`, dua custom domain terpasang. Bila `deploy` tidak memakai konfigurasi hasil build, tambahkan `--config dist/server/wrangler.json`.  Sebelum secrets terpasang, `/api/auth/google` menjawab 503 `oauth_not_configured` (wajar).
+  - **Status 15 Desember 2026:** Worker `srikandibatanghari` sudah dideploy di `*.workers.dev` memakai build produksi dengan konfigurasi sementara tanpa custom domain dan tanpa cron. GET `/` menjawab 200 dengan `X-Robots-Tag: noindex`. Domain utama dan cron belum dipasang; pasang tiga secret di bawah sebelum deploy konfigurasi final.
 - [ ] **[Pemilik]** **7b.** Atur secrets setelah deploy pertama (perintah meminta nilai di terminal; tidak masuk riwayat atau repo):
 
   ```text
@@ -120,6 +121,7 @@ Urutan: migrasi dulu, baru seed. **Jangan pernah `--force`.** Seed menulis item 
 - [ ] **[Pemilik + Asisten]** Media: unggah satu foto di admin (Galeri). Salin URL gambar; harapan berawalan `https://media.srikandibatanghari.co.id/media/...`. `curl -sI <url>` → `200`, `content-type: image/...`, `x-content-type-options: nosniff`. Bukti tanpa Worker: jalankan `pnpm exec wrangler tail srikandibatanghari` di terminal lain, buka URL gambar itu; **tidak muncul** kejadian untuk permintaannya. Hapus foto uji bila bukan konten sebenarnya.
 - [ ] **[Asisten]** Cadangan: tunggu cron pertama (Minggu 19:00 UTC; tidak ada pemicu manual yang diuji), lalu `pnpm exec wrangler r2 object get sbi-backups/backups/<YYYY-MM-DD>.json --remote --file /tmp/backup.json` dan periksa `rowCounts` di berkas itu cocok dengan isi D1.
 - [ ] **[Asisten]** Pengukuran ulang CPU pada Workers Free dengan konten dan foto produksi sebelum release; cakup halaman publik, alur admin, dan cron backup. Target p95 CPU halaman publik < 10 ms serta tidak ada galat batas sumber daya. Jika belum terpenuhi, optimalkan dan uji ulang tanpa upgrade paket (`wrangler tail --format json`, cara di `docs/poc-report.md`).
+  - **POC cache revisi 15 Desember 2026:** 78 invokasi tertangkap dari 100 request; p95 CPU `/` 6 ms dan `/en/` 8 ms, seluruh outcome `ok`. Ini belum menggantikan pengujian pada domain dan konten produksi maupun cron.
 
 ## 9. Penguncian setelah tayang
 
