@@ -246,7 +246,7 @@ html.js:not(.halaman-lanjutan) .mirador-arch-stage {
 
 /* ------------------------------------------------------------------ SteppedShowcase */
 .mirador-stepped-section {
-  height: calc(100vh + 168vh);
+  height: calc(100vh + 270vh);
 }
 
 .mirador-stepped-stage {
@@ -263,7 +263,7 @@ html.js:not(.halaman-lanjutan) .mirador-arch-stage {
 .mirador-stepped-item {
   border-top: 1px solid var(--light-17);
   color: var(--light-38);
-  transition: color 0.45s var(--ease-mirador);
+  transition: color 0.32s var(--ease-mirador);
 }
 
 .mirador-stepped-item:last-child {
@@ -277,7 +277,7 @@ html.js:not(.halaman-lanjutan) .mirador-arch-stage {
 .mirador-stepped-index {
   font-variant-numeric: lining-nums tabular-nums;
   color: var(--light-38);
-  transition: color 0.45s var(--ease-mirador);
+  transition: color 0.32s var(--ease-mirador);
 }
 
 .mirador-stepped-item.is-active .mirador-stepped-index {
@@ -285,7 +285,7 @@ html.js:not(.halaman-lanjutan) .mirador-arch-stage {
 }
 
 .mirador-stepped-title-wrap {
-  transition: transform 0.45s var(--ease-mirador);
+  transition: transform 0.32s var(--ease-mirador);
 }
 
 .mirador-stepped-item.is-active .mirador-stepped-title-wrap {
@@ -328,8 +328,8 @@ html.js:not(.halaman-lanjutan) .mirador-arch-stage {
   opacity: 0;
   transform: scale(1.045);
   transition:
-    opacity 0.65s var(--ease-mirador),
-    transform 0.95s var(--ease-mirador);
+    opacity 0.4s var(--ease-mirador),
+    transform 0.65s var(--ease-mirador);
 }
 
 .mirador-stepped-slide.is-active {

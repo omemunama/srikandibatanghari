@@ -388,7 +388,7 @@ function setupSteppedShowcase(signal: AbortSignal) {
   if (items.length === 0) return;
 
   if (motionOk()) {
-    section.style.height = `calc(100vh + ${items.length * 56}vh)`;
+    section.style.height = `calc(100vh + ${items.length * 90}vh)`;
   }
 
   let activeIdx = 0;
@@ -419,7 +419,8 @@ function setupSteppedShowcase(signal: AbortSignal) {
     raf = requestAnimationFrame(() => {
       raf = 0;
       const p = clamp01((window.scrollY - metrics.top) / metrics.span);
-      const nextIdx = Math.min(items.length - 1, Math.floor(p * items.length));
+      const steppedP = clamp01((p - 0.1) / 0.8);
+      const nextIdx = Math.min(items.length - 1, Math.floor(steppedP * items.length));
       setActive(nextIdx);
     });
   };
@@ -431,7 +432,7 @@ function setupSteppedShowcase(signal: AbortSignal) {
         setActive(idx);
         if (!motionOk()) return;
         recalc();
-        const targetY = Math.round(metrics.top + metrics.span * ((idx + 0.5) / items.length));
+        const targetY = Math.round(metrics.top + metrics.span * (0.1 + 0.8 * ((idx + 0.5) / items.length)));
         if (lenis) lenis.scrollTo(targetY);
         else window.scrollTo({ top: targetY, behavior: "smooth" });
       },
