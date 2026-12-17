@@ -39,8 +39,8 @@ const brandFullName = companyName?.trim() || MIRADOR_BRAND_DEFAULTS.name;
 const waDisplay = phoneDisplay?.trim() || MIRADOR_BRAND_DEFAULTS.phoneDisplay;
 const emailText = email?.trim() || (mailto ? mailto.slice("mailto:".length) : MIRADOR_BRAND_DEFAULTS.email);
 ---
-<header class="pointer-events-none fixed inset-x-0 top-0 z-40 mix-blend-difference" data-kop>
-  <div class="flex h-[74px] w-full items-center justify-between gap-4 px-[clamp(20px,3vw,44px)] text-[#f0eade]">
+<header class="mirador-kop pointer-events-none fixed inset-x-0 top-0 z-40" data-kop>
+  <div class="flex h-[68px] w-full items-center justify-between gap-4 px-[clamp(20px,3vw,44px)] sm:h-[74px]">
     <a
       href={href("/")}
       aria-label={t(locale, "logo.home")}

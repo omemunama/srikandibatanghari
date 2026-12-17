@@ -52,7 +52,13 @@ function startLenis(signal: AbortSignal) {
   void loadLenis().then((LenisCtor) => {
     if (!LenisCtor || signal.aborted || !motionOk()) return;
     stopLenis();
-    lenis = new LenisCtor({ autoRaf: false, anchors: false });
+    lenis = new LenisCtor({
+      autoRaf: false,
+      anchors: false,
+      lerp: 0.085,
+      wheelMultiplier: 0.72,
+      touchMultiplier: 1,
+    });
     const tick = (time: number) => {
       if (signal.aborted || !lenis) return;
       lenis.raf(time);
@@ -96,6 +102,7 @@ document.addEventListener("astro:page-load", () => {
   }
 
   startLenis(signal);
+  setupHeaderScroll(signal);
   setupMenu(signal);
   setupAnchors(signal);
   setupReveal(signal);
@@ -381,7 +388,7 @@ function setupSteppedShowcase(signal: AbortSignal) {
   if (items.length === 0) return;
 
   if (motionOk()) {
-    section.style.height = `calc(100vh + ${items.length * 46}vh)`;
+    section.style.height = `calc(100vh + ${items.length * 56}vh)`;
   }
 
   let activeIdx = 0;
@@ -470,9 +477,9 @@ function setupOrbit(signal: AbortSignal) {
     const isSmall = box.w < 640;
     const cx = box.w / 2;
     const cy = box.h / 2;
-    const hubRadius = isSmall ? 40 : 58;
-    const rx = isSmall ? Math.min(box.w * 0.27, 118) : Math.min(box.w * 0.35, 390);
-    const ry = isSmall ? box.h * 0.3 : box.h * 0.35;
+    const hubRadius = isSmall ? 34 : 58;
+    const rx = isSmall ? Math.min(box.w * 0.3, 122) : Math.min(box.w * 0.35, 390);
+    const ry = isSmall ? box.h * 0.34 : box.h * 0.35;
     const nodes = nodeEls.map((_, i) => {
       const angle = ORBIT_ANGLES[i % ORBIT_ANGLES.length]!;
       return {
@@ -483,7 +490,31 @@ function setupOrbit(signal: AbortSignal) {
         fy: 0.00038 + i * 0.00007,
       };
     });
-    return { cx, cy, hubRadius, rx, ry, nodes };
+    return { isSmall, cx, cy, hubRadius, rx, ry, nodes };
+  };
+
+  const applyLineEndpoints = (
+    line: SVGLineElement,
+    x1Center: number,
+    y1Center: number,
+    x2Center: number,
+    y2Center: number,
+    hubRadius: number,
+    isSmall: boolean,
+  ) => {
+    const ldx = x2Center - x1Center;
+    const ldy = y2Center - y1Center;
+    const len = Math.hypot(ldx, ldy) || 1;
+    const ux = ldx / len;
+    const uy = ldy / len;
+    const startDist = hubRadius + (isSmall ? 8 : 10);
+    const padX = isSmall ? 38 : 64;
+    const padY = isSmall ? 26 : 30;
+    const endDist = Math.max(startDist + 14, Math.hypot(ldx - ux * padX, ldy - uy * padY));
+    line.setAttribute("x1", (x1Center + ux * startDist).toFixed(1));
+    line.setAttribute("y1", (y1Center + uy * startDist).toFixed(1));
+    line.setAttribute("x2", (x1Center + ux * endDist).toFixed(1));
+    line.setAttribute("y2", (y1Center + uy * endDist).toFixed(1));
   };
 
   const layoutStatic = () => {
@@ -494,7 +525,7 @@ function setupOrbit(signal: AbortSignal) {
     if (ring) {
       ring.setAttribute("cx", String(m.cx));
       ring.setAttribute("cy", String(m.cy));
-      ring.setAttribute("r", (Math.min(m.rx, m.ry) * 0.68).toFixed(1));
+      ring.setAttribute("r", (Math.min(m.rx, m.ry) * (m.isSmall ? 0.56 : 0.68)).toFixed(1));
     }
     m.nodes.forEach((node, idx) => {
       const el = nodeEls[idx];
@@ -505,10 +536,7 @@ function setupOrbit(signal: AbortSignal) {
         el.style.transform = "translate3d(0, 0, 0)";
       }
       if (line) {
-        line.setAttribute("x1", String(m.cx));
-        line.setAttribute("y1", String(m.cy));
-        line.setAttribute("x2", node.x.toFixed(1));
-        line.setAttribute("y2", node.y.toFixed(1));
+        applyLineEndpoints(line, m.cx, m.cy, node.x, node.y, m.hubRadius, m.isSmall);
       }
     });
   };
@@ -517,7 +545,7 @@ function setupOrbit(signal: AbortSignal) {
     const rect = wrap.getBoundingClientRect();
     if (!rect.width) return;
     const w = Math.round(rect.width);
-    const h = w < 640 ? 360 : 520;
+    const h = w < 640 ? 420 : 520;
     if (w !== box.w || h !== box.h) {
       box = { w, h };
       wrap.style.height = `${h}px`;
@@ -613,15 +641,7 @@ function setupOrbit(signal: AbortSignal) {
         nodeEl.style.transform = `translate3d(${(nx - node.x).toFixed(1)}px, ${(ny - node.y).toFixed(1)}px, 0)`;
 
         if (lineEl) {
-          const ldx = nx - hubX;
-          const ldy = ny - hubY;
-          const len = Math.hypot(ldx, ldy) || 1;
-          const ux = ldx / len;
-          const uy = ldy / len;
-          lineEl.setAttribute("x1", (hubX + ux * (m.hubRadius + 10)).toFixed(1));
-          lineEl.setAttribute("y1", (hubY + uy * (m.hubRadius + 10)).toFixed(1));
-          lineEl.setAttribute("x2", (nx - ux * 64).toFixed(1));
-          lineEl.setAttribute("y2", (ny - uy * 30).toFixed(1));
+          applyLineEndpoints(lineEl, hubX, hubY, nx, ny, m.hubRadius, m.isSmall);
         }
       });
 
@@ -834,6 +854,18 @@ function setupOneGallery(gRoot: HTMLElement, signal: AbortSignal) {
   );
 
   signal.addEventListener("abort", () => hide(false), { once: true });
+}
+
+// ------------------------------------------------------------------ Header scroll backdrop
+
+function setupHeaderScroll(signal: AbortSignal) {
+  const header = document.querySelector<HTMLElement>("[data-kop]");
+  if (!header) return;
+  const sync = () => {
+    header.classList.toggle("is-scrolled", window.scrollY > 36);
+  };
+  sync();
+  window.addEventListener("scroll", sync, { passive: true, signal });
 }
 
 // ------------------------------------------------------------------ Fullscreen Editorial Menu Drawer

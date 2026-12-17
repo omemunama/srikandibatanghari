@@ -66,6 +66,11 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  html.lenis,
+  html.lenis.lenis-smooth {
+    scroll-behavior: auto;
+  }
+
   body {
     margin: 0;
     background-color: var(--ground);
@@ -137,9 +142,28 @@
   filter: contrast(1.04) saturate(0.86) sepia(0.06) brightness(0.97);
 }
 
+/* ------------------------------------------------------------------ Header scroll backdrop */
+.mirador-kop {
+  color: #f0eade;
+  mix-blend-mode: difference;
+  transition:
+    background-color 280ms var(--ease-mirador),
+    color 280ms var(--ease-mirador),
+    border-color 280ms var(--ease-mirador);
+}
+
+.mirador-kop.is-scrolled {
+  mix-blend-mode: normal;
+  background-color: rgba(242, 241, 233, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--ink);
+  border-bottom: 1px solid var(--ink-09);
+}
+
 /* ------------------------------------------------------------------ ArchHero */
 .mirador-arch-section {
-  height: 225vh;
+  height: 250vh;
 }
 
 .mirador-arch-stage {
@@ -222,7 +246,7 @@ html.js:not(.halaman-lanjutan) .mirador-arch-stage {
 
 /* ------------------------------------------------------------------ SteppedShowcase */
 .mirador-stepped-section {
-  height: calc(100vh + 138vh);
+  height: calc(100vh + 168vh);
 }
 
 .mirador-stepped-stage {
@@ -315,7 +339,7 @@ html.js:not(.halaman-lanjutan) .mirador-arch-stage {
 
 /* ------------------------------------------------------------------ ServiceAreaOrbit */
 .mirador-orbit-wrap {
-  height: 360px;
+  height: 420px;
 }
 
 @media (min-width: 640px) {
@@ -325,12 +349,12 @@ html.js:not(.halaman-lanjutan) .mirador-arch-stage {
 }
 
 .mirador-orbit-center {
-  width: 80px;
-  height: 80px;
+  width: 68px;
+  height: 68px;
   left: 50%;
   top: 50%;
-  margin-left: -40px;
-  margin-top: -40px;
+  margin-left: -34px;
+  margin-top: -34px;
 }
 
 @media (min-width: 640px) {
