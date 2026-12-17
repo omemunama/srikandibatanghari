@@ -113,9 +113,9 @@ const emailText = email?.trim() || (mailto ? mailto.slice("mailto:".length) : MI
         aria-controls="menu-panel"
         aria-label={locale === "id" ? "Buka menu" : "Open menu"}
         data-menu-buka
-        class="inline-flex cursor-pointer items-center gap-1.5 font-sans-ui text-[11px] font-medium uppercase tracking-[0.18em] opacity-90 transition-opacity hover:opacity-100"
+        class="inline-flex cursor-pointer items-center gap-1.5 font-sans-ui text-[11px] font-medium uppercase tracking-[0.18em] opacity-90 transition-opacity hover:opacity-100 md:hidden"
       >
-        <MiradorIcon name="menu" class="h-3.5 w-3.5 md:hidden" />
+        <MiradorIcon name="menu" class="h-3.5 w-3.5" />
         <span>{t(locale, "nav.menu")}</span>
       </a>
     </div>
@@ -129,7 +129,7 @@ const emailText = email?.trim() || (mailto ? mailto.slice("mailto:".length) : MI
   aria-label={locale === "id" ? "Menu navigasi" : "Navigation menu"}
   hidden
   data-menu-panel
-  class="mirador-menu-drawer fixed inset-0 z-50 flex flex-col justify-between bg-[var(--dark)] py-6 text-[var(--light)]"
+  class="mirador-menu-drawer fixed inset-0 z-50 flex flex-col justify-between overflow-y-auto bg-[var(--dark)] py-6 text-[var(--light)]"
 >
   <span
     aria-hidden="true"

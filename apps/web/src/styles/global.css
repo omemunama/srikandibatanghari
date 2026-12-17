@@ -173,24 +173,30 @@ html.js:not(.halaman-lanjutan) .mirador-arch-stage {
 .mirador-arch-scrim {
   background: linear-gradient(
     180deg,
-    rgba(25, 30, 28, 0.22) 0%,
-    rgba(25, 30, 28, 0.1) 45%,
-    rgba(25, 30, 28, 0.52) 100%
+    rgba(25, 30, 28, 0.34) 0%,
+    rgba(25, 30, 28, 0.38) 46%,
+    rgba(25, 30, 28, 0.62) 100%
   );
 }
 
 .mirador-arch-wordmark {
-  top: 41%;
+  top: 32.5%;
   left: 50%;
   transform: translate(-50%, -50%);
-  mix-blend-mode: difference;
-  filter: invert(1);
   will-change: transform, opacity;
+}
+
+.mirador-arch-wordmark--inside {
+  text-shadow: 0 4px 28px rgba(25, 30, 28, 0.48);
+}
+
+.mirador-arch-outside-clip {
+  clip-path: url(#mirador-arch-outside-clip);
 }
 
 @media (min-width: 760px) {
   .mirador-arch-wordmark {
-    top: 42%;
+    top: 35%;
   }
 }
 
@@ -277,7 +283,7 @@ html.js:not(.halaman-lanjutan) .mirador-arch-stage {
 }
 
 .mirador-stepped-figure {
-  border-radius: clamp(70px, 10vw, 150px) clamp(70px, 10vw, 150px) 0 0;
+  border-radius: clamp(44px, 10vw, 140px) clamp(44px, 10vw, 140px) 0 0;
   -webkit-mask-image: linear-gradient(
     to bottom,
     #000 0%,
@@ -309,7 +315,7 @@ html.js:not(.halaman-lanjutan) .mirador-arch-stage {
 
 /* ------------------------------------------------------------------ ServiceAreaOrbit */
 .mirador-orbit-wrap {
-  height: 440px;
+  height: 360px;
 }
 
 @media (min-width: 640px) {

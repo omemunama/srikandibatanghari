@@ -62,21 +62,21 @@ const whatsapp = data.settings?.whatsapp ?? null;
                       class="mirador-photo-grade h-full w-full object-cover transition-transform duration-700 ease-[var(--ease-mirador)] group-hover:scale-[1.05]"
                     />
                   </div>
-                  <div class="flex flex-col justify-between p-7 sm:p-10 lg:col-span-6">
+                  <div class="flex flex-col justify-between p-5 sm:p-10 lg:col-span-6">
                     <div>
-                      <div class="flex items-baseline justify-between gap-4">
+                      <div class="flex flex-wrap items-baseline justify-between gap-3 sm:gap-4">
                         <div>
                           <span class="mirador-kicker text-[var(--slate)]">{catLabel}</span>
-                          <h2 class="font-display mt-1.5 text-[clamp(30px,3.2vw,44px)] leading-[1.08] text-[var(--ink)]">
+                          <h2 class="font-display mt-1.5 text-[clamp(28px,3.2vw,44px)] leading-[1.08] text-[var(--ink)]">
                             {unit.name}
                           </h2>
                         </div>
                         {unit.quantity !== null && (
-                          <div class="text-right">
-                            <span class="font-display text-[48px] leading-none text-[var(--ink)]">
+                          <div class="shrink-0 text-right">
+                            <span class="font-display text-[36px] leading-none text-[var(--ink)] sm:text-[48px]">
                               {unit.quantity}
                             </span>
-                            <span class="ml-1.5 text-[13px] uppercase tracking-[0.14em] text-[var(--ink-66)]">
+                            <span class="ml-1.5 text-[12px] uppercase tracking-[0.14em] text-[var(--ink-66)] sm:text-[13px]">
                               {unitLabel}
                             </span>
                           </div>
@@ -86,9 +86,9 @@ const whatsapp = data.settings?.whatsapp ?? null;
                       {specs.length > 0 && (
                         <div class="mt-7 border-t border-[var(--ink-09)]">
                           {specs.map((spec) => (
-                            <div class="flex items-center justify-between border-b border-[var(--ink-09)] py-3.5 text-[15px]">
+                            <div class="flex items-center justify-between gap-4 border-b border-[var(--ink-09)] py-3.5 text-[14px] sm:text-[15px]">
                               <span class="text-[var(--ink-66)]">{spec.label}</span>
-                              <span class="font-medium text-[var(--ink)]">{spec.value}</span>
+                              <span class="text-right font-medium text-[var(--ink)]">{spec.value}</span>
                             </div>
                           ))}
                         </div>

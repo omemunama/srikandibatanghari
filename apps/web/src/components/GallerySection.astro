@@ -133,16 +133,16 @@ const initialActiveKey = activeServerCat === "office" ? "office" : "all";
                 <MiradorIcon name="arrow-up-right" class="h-4 w-4" />
               </span>
             </div>
-            <figcaption class="flex items-baseline justify-between gap-4 px-6 py-4">
+            <figcaption class="flex items-baseline justify-between gap-4 px-5 py-3.5 sm:px-6 sm:py-4">
               <div>
                 <span class="mirador-kicker text-[10px] text-[var(--ink-50)]" data-galeri-label>
                   {groupLabel}
                 </span>
-                <div class="font-display mt-0.5 text-[24px] leading-snug text-[var(--ink)]" data-galeri-caption>
+                <div class="font-display mt-0.5 text-[21px] leading-snug text-[var(--ink)] sm:text-[24px]" data-galeri-caption>
                   {caption}
                 </div>
               </div>
-              <span class="text-[12px] text-[var(--ink-50)]">
+              <span class="shrink-0 text-[12px] text-[var(--ink-50)]">
                 {String(idx + 1).padStart(2, "0")}
               </span>
             </figcaption>

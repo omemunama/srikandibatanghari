@@ -232,20 +232,20 @@ function setupReveal(signal: AbortSignal) {
 
 function computeArchMetrics(w: number, h: number) {
   const isMobile = w < 760;
-  const r = (isMobile ? Math.min(w * 0.63, 280) : Math.min(w * 0.33, 470)) / 2;
-  const top = isMobile ? h * 0.17 : h * 0.09;
-  const bot = isMobile ? h * 0.65 : h * 0.7;
+  const r = (isMobile ? Math.min(w * 0.6, 260) : Math.min(w * 0.3, 440)) / 2;
+  const top = isMobile ? h * 0.11 : h * 0.08;
+  const bot = isMobile ? h * 0.54 : h * 0.61;
   return {
     isMobile,
     W: w,
     H: h,
     cx: w / 2,
     r,
-    ry: r * (isMobile ? 1.16 : 1.3),
+    ry: r * (isMobile ? 1.14 : 1.3),
     top,
     bot,
     oy: (top + bot) / 2,
-    wy: isMobile ? (top + bot) / 2 : h * 0.42,
+    wy: isMobile ? top + (bot - top) * 0.48 : h * 0.35,
     kend: Math.min(9.2, Math.max(4.5, (w * 1.95) / (2 * r))),
   };
 }
@@ -268,8 +268,9 @@ function setupArchHero(signal: AbortSignal) {
   const stage = section.querySelector<HTMLElement>("[data-arch-stage]");
   const svg = section.querySelector<SVGSVGElement>("[data-arch-svg]");
   const path = section.querySelector<SVGPathElement>("[data-arch-path]");
+  const clipPath = section.querySelector<SVGPathElement>("[data-arch-clip-path]");
   const bg = section.querySelector<HTMLElement>("[data-arch-bg]");
-  const word = section.querySelector<HTMLElement>("[data-arch-word]");
+  const words = [...section.querySelectorAll<HTMLElement>("[data-arch-word]")];
   const bottom = section.querySelector<HTMLElement>("[data-arch-bottom]");
   const hint = section.querySelector<HTMLElement>("[data-arch-hint]");
   if (!stage || !svg || !path) return;
@@ -283,19 +284,24 @@ function setupArchHero(signal: AbortSignal) {
     const m = computeArchMetrics(size.w, size.h);
     const eased = 1 - Math.pow(1 - p, 2.1);
     const archScale = 1 + (m.kend - 1) * Math.pow(eased, 1.45);
+    const d = archPath(m, archScale);
     svg.setAttribute("viewBox", `0 0 ${size.w} ${size.h}`);
-    path.setAttribute("d", archPath(m, archScale));
+    path.setAttribute("d", d);
+    clipPath?.setAttribute("d", d);
 
     if (bg) {
       const imgScale = 1.24 - 0.24 * eased;
       bg.style.transform = `scale(${imgScale.toFixed(4)})`;
     }
-    if (word) {
+    if (words.length > 0) {
       const wordFade = clamp01(1 - p / 0.52);
       const wordRise = p * -56;
-      word.style.top = `${m.wy.toFixed(1)}px`;
-      word.style.opacity = wordFade.toFixed(3);
-      word.style.transform = `translate(-50%, calc(-50% + ${wordRise.toFixed(1)}px)) scale(${(1 + p * 0.16).toFixed(4)})`;
+      const wordTransform = `translate(-50%, calc(-50% + ${wordRise.toFixed(1)}px)) scale(${(1 + p * 0.16).toFixed(4)})`;
+      for (const word of words) {
+        word.style.top = `${m.wy.toFixed(1)}px`;
+        word.style.opacity = wordFade.toFixed(3);
+        word.style.transform = wordTransform;
+      }
     }
     if (bottom) {
       const textFade = clamp01(1 - p / 0.24);
@@ -465,8 +471,8 @@ function setupOrbit(signal: AbortSignal) {
     const cx = box.w / 2;
     const cy = box.h / 2;
     const hubRadius = isSmall ? 40 : 58;
-    const rx = isSmall ? box.w * 0.34 : Math.min(box.w * 0.35, 390);
-    const ry = isSmall ? box.h * 0.33 : box.h * 0.35;
+    const rx = isSmall ? Math.min(box.w * 0.27, 118) : Math.min(box.w * 0.35, 390);
+    const ry = isSmall ? box.h * 0.3 : box.h * 0.35;
     const nodes = nodeEls.map((_, i) => {
       const angle = ORBIT_ANGLES[i % ORBIT_ANGLES.length]!;
       return {
@@ -511,7 +517,7 @@ function setupOrbit(signal: AbortSignal) {
     const rect = wrap.getBoundingClientRect();
     if (!rect.width) return;
     const w = Math.round(rect.width);
-    const h = w < 640 ? 440 : 520;
+    const h = w < 640 ? 360 : 520;
     if (w !== box.w || h !== box.h) {
       box = { w, h };
       wrap.style.height = `${h}px`;
