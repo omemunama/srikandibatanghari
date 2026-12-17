@@ -1,20 +1,15 @@
 ---
 import type { ServiceView, SettingsView } from "@sbi/core";
 import type { Locale } from "@sbi/shared";
-import { socialPlatforms } from "@sbi/shared";
 import { localePath } from "../i18n/hreflang";
 import { t } from "../i18n/ui";
-import { withPreview } from "../lib/links";
-import { visibleNavItems, type NavPresence } from "../lib/nav";
 import { displayWhatsApp } from "../lib/contact-links";
+import { withPreview } from "../lib/links";
+import { MIRADOR_BRAND_DEFAULTS, orderServices } from "../lib/mirador";
+import { visibleNavItems, type NavPresence } from "../lib/nav";
 import { hasContent } from "../lib/visibility";
-import Icon from "./Icon.astro";
-import LanguageSwitcher from "./LanguageSwitcher.astro";
+import MiradorIcon from "./MiradorIcon.astro";
 
-/**
- * Footer (direction.md 5.1 #8, surface "dalam") plus the fixed mobile contact bar (3.2). Every
- * column is only rendered when it has data; services are listed however many there are.
- */
 interface Props {
   locale: Locale;
   path: string;
@@ -23,103 +18,132 @@ interface Props {
   whatsapp: string | null;
   mailto: string | null;
   presence?: NavPresence;
-  /** The fixed mobile contact bar (direction.md 3.2); off on the Kontak page. */
-  contactBar?: boolean;
+  areasText?: string;
 }
 
-const { locale, path, settings, services, whatsapp, mailto, presence, contactBar = true } = Astro.props;
+const { locale, path, settings, services, whatsapp, mailto, presence, areasText } = Astro.props;
 const preview = Astro.locals.preview === true;
 const href = (p: string) => withPreview(localePath(locale, p), preview);
-const bar = contactBar && Boolean(whatsapp || mailto);
-const companyName = settings?.companyName?.trim() || "PT Srikandi Batanghari Indonesia";
-const tagline = settings?.tagline?.trim();
-const phone = settings?.phone?.trim();
-const address = settings?.address?.trim();
-const email = mailto ? mailto.slice("mailto:".length) : null;
+
+const companyName = settings?.companyName?.trim() || MIRADOR_BRAND_DEFAULTS.name;
+const motto = settings?.tagline?.trim() || MIRADOR_BRAND_DEFAULTS.motto[locale];
 const waText = whatsapp ? displayWhatsApp(settings?.whatsapp ?? null) : null;
-const serviceLinks = services.filter((s) => hasContent(s.title));
-const socialNames: Record<(typeof socialPlatforms)[number], string> = {
-  instagram: "Instagram",
-  facebook: "Facebook",
-  linkedin: "LinkedIn",
-  youtube: "YouTube",
-  tiktok: "TikTok",
-  x: "X",
-};
-const socials = socialPlatforms
-  .map((p) => ({ name: socialNames[p], href: settings?.socialLinks?.[p]?.trim() ?? "" }))
-  .filter((s) => /^https?:\/\//i.test(s.href));
-const hasContact = Boolean(whatsapp || mailto || phone || address);
+const email = mailto ? mailto.slice("mailto:".length) : settings?.email?.trim() || MIRADOR_BRAND_DEFAULTS.email;
+const serviceLinks = orderServices(services.filter((s) => hasContent(s.title)));
+const areaSummary = areasText?.trim() || MIRADOR_BRAND_DEFAULTS.subMotto;
 const year = new Date().getFullYear();
 ---
-<footer class:list={["kaki permukaan-dalam", { "ada-bar-kontak": bar }]} data-kaki>
-  <div class="kontainer">
-    <div class="kaki__kolom">
-      <div class="kaki__merek">
-        <a class="logo" href={href("/")} aria-label={t(locale, "logo.home")}>
-          <span class="logo__gambar" aria-hidden="true"></span>
-        </a>
-        {tagline && <p>{tagline}</p>}
+<footer class="relative w-full bg-[var(--dark)] pb-12 pt-16 text-[var(--light)]" data-kaki>
+  <span
+    aria-hidden="true"
+    class="mirador-grain pointer-events-none absolute inset-0 opacity-20 mix-blend-overlay"
+  />
+  <div class="mirador-wrap relative z-10">
+    <div class="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+      <div>
+        <p class="mirador-kicker text-[var(--mist)]">{companyName}</p>
+        <p class="font-display mt-3 max-w-[22ch] text-[clamp(32px,4.5vw,58px)] font-normal leading-[1.03] tracking-[-0.015em] text-[var(--light)]">
+          {motto}
+        </p>
       </div>
-      <nav id="navigasi-kaki" aria-labelledby="kaki-halaman">
-        <h2 id="kaki-halaman">{t(locale, "footer.pages")}</h2>
-        <ul>
+      {whatsapp && (
+        <a
+          href={whatsapp}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex h-11 w-fit items-center gap-2 rounded-full border border-[var(--light-17)] px-6 text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--light)] transition-colors duration-300 hover:bg-[var(--light)] hover:text-[var(--ink)]"
+        >
+          <span>{t(locale, "cta.whatsapp")}</span>
+          <MiradorIcon name="arrow-up-right" class="h-4 w-4" />
+        </a>
+      )}
+    </div>
+
+    <div class="mt-12 grid grid-cols-1 gap-10 border-t border-[var(--light-17)] pt-10 md:grid-cols-12">
+      <div class="md:col-span-4">
+        <div class="mirador-kicker text-[var(--light-58)]">
+          {locale === "id" ? "Wilayah Layanan" : "Service Areas"}
+        </div>
+        <p class="mt-3 max-w-[34ch] text-[14px] leading-[1.6] text-[var(--light-72)]">
+          {areaSummary}
+        </p>
+        <div class="mt-5 flex flex-col gap-1.5 text-[14px] text-[var(--light-72)]">
+          {whatsapp && waText && (
+            <a
+              href={whatsapp}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="w-fit transition-colors hover:text-[var(--light)]"
+            >
+              WhatsApp: {waText}
+            </a>
+          )}
+          {mailto && email && (
+            <a
+              href={mailto}
+              class="w-fit transition-colors hover:text-[var(--light)]"
+            >
+              {email}
+            </a>
+          )}
+        </div>
+      </div>
+
+      <nav id="navigasi-kaki" aria-labelledby="kaki-halaman" class="md:col-span-4">
+        <div id="kaki-halaman" class="mirador-kicker text-[var(--light-58)]">
+          {t(locale, "footer.pages")}
+        </div>
+        <ul class="mt-3 grid grid-cols-2 gap-y-2.5 text-[14px] text-[var(--light-72)]">
           {visibleNavItems(presence).map((item) => (
-            <li><a href={href(item.path)}>{t(locale, item.key)}</a></li>
+            <li>
+              <a href={href(item.path)} class="transition-colors hover:text-[var(--light)]">
+                {t(locale, item.key)}
+              </a>
+            </li>
           ))}
         </ul>
       </nav>
+
       {hasContent(serviceLinks) && (
-        <div>
-          <h2>{t(locale, "footer.services")}</h2>
-          <ul>
-            {serviceLinks.map((s) => (
-              <li><a href={href(`/layanan/${s.slug}`)}>{s.title}</a></li>
+        <div class="md:col-span-4">
+          <div class="mirador-kicker text-[var(--light-58)]">
+            {t(locale, "footer.services")}
+          </div>
+          <ul class="mt-3 flex flex-col gap-2.5 text-[14px] text-[var(--light-72)]">
+            {serviceLinks.map((srv) => (
+              <li>
+                <a href={href(`/layanan/${srv.slug}`)} class="transition-colors hover:text-[var(--light)]">
+                  {srv.title}
+                </a>
+              </li>
             ))}
           </ul>
         </div>
       )}
-      {(hasContact || hasContent(socials)) && (
-        <div>
-          {hasContact && <h2>{t(locale, "footer.contact")}</h2>}
-          {hasContact && (
-            <ul>
-              {whatsapp && waText && <li><a href={whatsapp} rel="noopener noreferrer" target="_blank">WhatsApp {waText}</a></li>}
-              {mailto && email && <li><a href={mailto}>{email}</a></li>}
-              {phone && <li><span>{phone}</span></li>}
-            </ul>
-          )}
-          {address && <address class="kaki__alamat">{address}</address>}
-          {hasContent(socials) && (
-            <ul aria-label={t(locale, "footer.social")}>
-              {socials.map((s) => (
-                <li><a href={s.href} rel="noopener noreferrer me" target="_blank">{s.name}</a></li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
     </div>
-    <div class="kaki__bawah">
-      <p>&copy; {year} {companyName}. {t(locale, "footer.rights")}</p>
-      <LanguageSwitcher locale={locale} path={path} />
+
+    <div class="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--light-17)] pt-6 text-[12px] text-[var(--light-58)]">
+      <p>
+        &copy; {year} {companyName}. {t(locale, "footer.rights")}
+      </p>
+      <div class="flex items-center gap-4">
+        <a
+          href={withPreview(localePath("id", path), preview)}
+          lang="id"
+          hreflang="id"
+          class={locale === "id" ? "text-[var(--light)] underline" : "hover:text-[var(--light)]"}
+        >
+          Bahasa Indonesia
+        </a>
+        <a
+          href={withPreview(localePath("en", path), preview)}
+          lang="en"
+          hreflang="en"
+          class={locale === "en" ? "text-[var(--light)] underline" : "hover:text-[var(--light)]"}
+        >
+          English
+        </a>
+      </div>
     </div>
   </div>
 </footer>
-
-{bar && (
-  <div class="bar-kontak" data-bar-kontak>
-    {whatsapp && (
-      <a class="tombol tombol--kuning" href={whatsapp} rel="noopener noreferrer" target="_blank">
-        <Icon name="chat" />
-        WhatsApp
-      </a>
-    )}
-    {mailto && (
-      <a class="tombol tombol--garis" href={mailto}>
-        <Icon name="mail" />
-        Email
-      </a>
-    )}
-  </div>
-)}

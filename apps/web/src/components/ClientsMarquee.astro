@@ -1,0 +1,40 @@
+---
+import type { ClientView } from "@sbi/core";
+import type { Locale } from "@sbi/shared";
+import { hasContent } from "../lib/visibility";
+
+interface Props {
+  locale: Locale;
+  clients: ClientView[];
+}
+
+const { locale, clients } = Astro.props;
+const names = clients.filter((c) => hasContent(c.name)).map((c) => c.name);
+const doubled = [...names, ...names];
+---
+{names.length > 0 && (
+  <section
+    aria-label={locale === "id" ? "Klien kami" : "Our clients"}
+    class="mirador-reveal w-full overflow-hidden border-y border-[var(--ink-16)] bg-[var(--sand-alt)] py-12"
+    data-reveal
+  >
+    <div class="w-full px-[clamp(20px,3vw,44px)] text-center">
+      <p class="mirador-kicker text-center text-[var(--ink-50)]">
+        {locale === "id" ? "Klien kami" : "Our clients"}
+      </p>
+    </div>
+    <div class="mirador-marquee-track mt-6 flex w-max items-center">
+      {doubled.map((client, idx) => (
+        <div
+          class="flex items-center gap-8 px-6 sm:px-10"
+          aria-hidden={idx >= names.length ? "true" : undefined}
+        >
+          <span class="font-display whitespace-nowrap text-[clamp(24px,2.5vw,34px)] font-normal text-[var(--ink)]">
+            {client}
+          </span>
+          <span class="h-1.5 w-1.5 rounded-full bg-[var(--terracotta)]" aria-hidden="true" />
+        </div>
+      ))}
+    </div>
+  </section>
+)}

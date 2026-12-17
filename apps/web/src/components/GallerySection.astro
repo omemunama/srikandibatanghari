@@ -1,0 +1,205 @@
+---
+import { env } from "cloudflare:workers";
+import type { GalleryView } from "@sbi/core";
+import { mediaUrl, type Locale } from "@sbi/shared";
+import { localePath } from "../i18n/hreflang";
+import { t } from "../i18n/ui";
+import type { GalleryModel } from "../lib/gallery";
+import { withPreview } from "../lib/links";
+import { galleryOpGroup } from "../lib/mirador";
+import MiradorIcon from "./MiradorIcon.astro";
+
+interface Props {
+  locale: Locale;
+  items?: GalleryView[];
+  model?: GalleryModel;
+  compact?: boolean;
+}
+
+const { locale, items = [], model, compact = false } = Astro.props;
+const preview = Astro.locals.preview === true;
+const pageHref = withPreview(localePath(locale, "/galeri"), preview);
+
+const rawCells = model
+  ? model.cells
+  : items
+      .filter((item) => Boolean(item.media?.key && (item.alt?.trim() || item.caption?.trim())))
+      .map((item) => ({
+        item,
+        alt: item.alt?.trim() || item.caption?.trim() || "",
+        hidden: false,
+      }));
+
+const displayed = rawCells;
+const hasOffice = rawCells.some((c) => c.item.category === "office");
+
+type TabDef = { key: string; label: string; href: string; serverCat: string };
+const tabs: TabDef[] = [
+  { key: "all", label: locale === "id" ? "Semua" : "All", href: pageHref, serverCat: "" },
+  {
+    key: "land",
+    label: locale === "id" ? "Tambang & Darat" : "Mining & Land",
+    href: withPreview(`${localePath(locale, "/galeri")}?kategori=fleet`, preview),
+    serverCat: "fleet",
+  },
+  {
+    key: "river",
+    label: locale === "id" ? "Sungai & Tongkang" : "River & Barge",
+    href: withPreview(`${localePath(locale, "/galeri")}?kategori=fleet`, preview),
+    serverCat: "fleet",
+  },
+  ...(hasOffice
+    ? [
+        {
+          key: "office",
+          label: locale === "id" ? "Kantor" : "Office",
+          href: withPreview(`${localePath(locale, "/galeri")}?kategori=office`, preview),
+          serverCat: "office",
+        },
+      ]
+    : []),
+];
+
+const activeServerCat = model?.active ?? null;
+const initialActiveKey = activeServerCat === "office" ? "office" : "all";
+---
+<div data-galeri data-compact={compact ? "" : undefined}>
+  <div class="flex flex-wrap items-center gap-2.5" role="group" aria-label={t(locale, "gallery.filter")}>
+    {tabs.map((tab) => {
+      const active = tab.key === initialActiveKey;
+      return (
+        <a
+          href={tab.href}
+          data-galeri-saring={tab.key}
+          data-galeri-server-cat={tab.serverCat}
+          aria-current={active ? "true" : undefined}
+          class:list={[
+            "mirador-gallery-tab inline-flex h-[42px] cursor-pointer items-center justify-center rounded-full border border-[var(--ink-16)] px-[22px] text-[13px] font-medium tracking-[0.04em] text-[var(--ink)] hover:border-[var(--ink)]",
+            active && "is-active",
+          ]}
+        >
+          <span>{tab.label}</span>
+        </a>
+      );
+    })}
+  </div>
+
+  <div class="mt-10 grid grid-cols-1 gap-7 md:grid-cols-2" data-galeri-grid>
+    {displayed.map((cell, idx) => {
+      const opGroup = cell.item.category === "office" ? "office" : galleryOpGroup(cell.item);
+      const src = mediaUrl(cell.item.media.key, env);
+      const caption = cell.item.caption?.trim() || cell.alt;
+      const groupLabel =
+        opGroup === "office"
+          ? locale === "id"
+            ? "Kantor"
+            : "Office"
+          : opGroup === "river"
+            ? locale === "id"
+              ? "Operasi Sungai"
+              : "River Operations"
+            : locale === "id"
+              ? "Operasi Darat"
+              : "Land Operations";
+      return (
+        <figure
+          hidden={cell.hidden || (compact && idx >= 4)}
+          data-galeri-sel
+          data-kategori={cell.item.category}
+          data-op-group={opGroup}
+          class="mirador-gallery-card mirador-reveal group overflow-hidden rounded-[4px] bg-[var(--paper)]"
+          data-reveal
+        >
+          <a
+            href={src}
+            data-galeri-buka
+            aria-label={caption}
+            class="block focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ink)]"
+          >
+            <div class="relative aspect-[16/10] w-full overflow-hidden bg-[var(--sand)]">
+              <img
+                src={src}
+                alt={cell.alt}
+                width={cell.item.media.width ?? undefined}
+                height={cell.item.media.height ?? undefined}
+                loading={idx < 2 ? "eager" : "lazy"}
+                decoding="async"
+                class="mirador-photo-grade h-full w-full object-cover transition-transform duration-700 ease-[var(--ease-mirador)] group-hover:scale-[1.06]"
+              />
+              <span
+                aria-hidden="true"
+                class="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--paper)]/90 text-[var(--ink)] opacity-0 backdrop-blur-sm transition-all duration-300 group-hover:opacity-100"
+              >
+                <MiradorIcon name="arrow-up-right" class="h-4 w-4" />
+              </span>
+            </div>
+            <figcaption class="flex items-baseline justify-between gap-4 px-6 py-4">
+              <div>
+                <span class="mirador-kicker text-[10px] text-[var(--ink-50)]" data-galeri-label>
+                  {groupLabel}
+                </span>
+                <div class="font-display mt-0.5 text-[24px] leading-snug text-[var(--ink)]" data-galeri-caption>
+                  {caption}
+                </div>
+              </div>
+              <span class="text-[12px] text-[var(--ink-50)]">
+                {String(idx + 1).padStart(2, "0")}
+              </span>
+            </figcaption>
+          </a>
+        </figure>
+      );
+    })}
+  </div>
+
+  <dialog
+    class="mirador-lightbox z-50"
+    aria-label={t(locale, "gallery.dialog")}
+    data-lightbox
+    data-lenis-prevent
+    data-hitung={t(locale, "gallery.count")}
+  >
+    <div
+      data-lightbox-card
+      class="relative w-full max-w-4xl overflow-hidden rounded-[18px] border border-[var(--light-17)] bg-[var(--dark)] text-[var(--light)]"
+    >
+      <button
+        type="button"
+        data-lightbox-tutup
+        aria-label={t(locale, "gallery.close")}
+        class="absolute right-4 top-4 z-10 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[var(--light-17)] bg-[var(--dark)]/80 text-[var(--light)] transition-colors hover:bg-[var(--light)] hover:text-[var(--ink)]"
+      >
+        <MiradorIcon name="x" class="h-4 w-4" />
+      </button>
+
+      <div class="relative aspect-[16/10] w-full bg-black">
+        <img class="h-full w-full object-contain" alt="" data-lightbox-img />
+        <button
+          type="button"
+          data-lightbox-prev
+          aria-label={t(locale, "gallery.prev")}
+          class="absolute left-4 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--light-17)] bg-[var(--dark)]/75 text-[var(--light)] transition-colors hover:bg-[var(--light)] hover:text-[var(--ink)]"
+        >
+          <MiradorIcon name="chevron-left" class="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          data-lightbox-next
+          aria-label={t(locale, "gallery.next")}
+          class="absolute right-4 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--light-17)] bg-[var(--dark)]/75 text-[var(--light)] transition-colors hover:bg-[var(--light)] hover:text-[var(--ink)]"
+        >
+          <MiradorIcon name="chevron-right" class="h-4 w-4" />
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 px-6 py-4">
+        <div>
+          <span class="mirador-kicker text-[10px] text-[var(--mist)]" data-lightbox-label hidden />
+          <div class="font-display text-[26px] leading-tight text-[var(--light)]" data-lightbox-caption />
+          <p class="text-[13px] text-[var(--light-72)]" data-lightbox-alt />
+        </div>
+        <span class="mirador-kicker text-[10px] text-[var(--light-58)]" data-lightbox-hitung aria-live="polite" />
+      </div>
+    </div>
+  </dialog>
+</div>

@@ -1,0 +1,96 @@
+---
+import type { Locale } from "@sbi/shared";
+
+export interface SteppedSectorItem {
+  code: string;
+  title: string;
+  caption: string;
+  image: string;
+}
+
+interface Props {
+  locale: Locale;
+  items: SteppedSectorItem[];
+}
+
+const { locale, items } = Astro.props;
+---
+{items.length > 0 && (
+  <section
+    class="mirador-stepped-section relative w-full bg-[var(--dark)] text-[var(--light)]"
+    data-stepped
+    data-stepped-count={String(items.length)}
+  >
+    <div class="mirador-stepped-stage">
+      <span
+        aria-hidden="true"
+        class="mirador-grain pointer-events-none absolute inset-0 opacity-[0.18] mix-blend-overlay"
+      />
+
+      <div class="mirador-wrap relative z-10 grid grid-cols-1 items-center gap-[clamp(28px,4vw,72px)] lg:grid-cols-[1.02fr_0.98fr]">
+        <div class="mirador-reveal flex flex-col justify-center" data-reveal>
+          <div class="mb-[clamp(20px,2.5vw,34px)]">
+            <p class="mirador-kicker text-[var(--light-38)]">
+              {locale === "id" ? "Sektor" : "Industries we serve"}
+            </p>
+            <h2 class="font-display mt-3 text-[clamp(34px,4vw,56px)] font-normal leading-[1.06] tracking-[-0.005em] text-[var(--light)]">
+              {locale === "id" ? "Industri yang kami layani" : "Industries we serve"}
+            </h2>
+          </div>
+
+          <ol class="m-0 flex list-none flex-col p-0">
+            {items.map((item, idx) => (
+              <li
+                class:list={["mirador-stepped-item flex", idx === 0 && "is-active"]}
+                data-stepped-item={String(idx)}
+              >
+                <button
+                  type="button"
+                  aria-current={idx === 0 ? "true" : undefined}
+                  data-stepped-btn={String(idx)}
+                  class="flex flex-1 cursor-pointer items-center gap-6 py-6 text-left"
+                >
+                  <b class="mirador-stepped-index w-8 shrink-0 font-sans-ui text-[13px] font-medium tracking-[0.12em]">
+                    {item.code}
+                  </b>
+                  <div class="mirador-stepped-title-wrap">
+                    <div class="font-sans-ui text-[clamp(20px,1.95vw,28px)] leading-[1.2] tracking-[-0.005em]">
+                      {item.title}
+                    </div>
+                    {item.caption && (
+                      <p class="mirador-stepped-desc mt-1 text-[14px] leading-[1.5]">
+                        {item.caption}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div class="mirador-reveal mirador-reveal--media" data-reveal>
+          <figure class="mirador-stepped-figure relative m-auto aspect-[4/5] max-h-[76vh] w-full overflow-hidden">
+            {items.map((item, idx) => (
+              <img
+                src={item.image}
+                alt={item.title}
+                loading="lazy"
+                decoding="async"
+                data-stepped-slide={String(idx)}
+                class:list={[
+                  "mirador-stepped-slide mirador-photo-grade absolute inset-0 h-full w-full object-cover object-center",
+                  idx === 0 && "is-active",
+                ]}
+              />
+            ))}
+            <span
+              aria-hidden="true"
+              class="mirador-grain pointer-events-none absolute inset-0 opacity-35 mix-blend-overlay"
+            />
+          </figure>
+        </div>
+      </div>
+    </div>
+  </section>
+)}

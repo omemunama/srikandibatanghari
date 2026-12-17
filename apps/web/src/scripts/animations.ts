@@ -1,82 +1,75 @@
 /**
- * Motion and progressive enhancement for the public site (docs/design/direction.md section 8,
- * with the owner's decisions in section 13: Lenis is used, the page curtain adds ~0.5 s).
+ * Mirador motion & interactive runtime for the public Astro site.
  *
- * Loaded once by Base.astro as a bundled module (/_astro/*.js; no inline script anywhere, CSP
- * `script-src 'self'`). Styles are only ever changed through CSSOM (`el.style.x`, GSAP, Web
- * Animations), never through a style attribute string, because the CSP blocks inline styles.
+ * CSP-safe (`script-src 'self'; style-src 'self'`): bundled as an external module under /_astro/.
+ * Mutations use CSSOM (`el.style.x = ...`), Web Animations API, or class toggles — never HTML
+ * inline `style=""` attributes.
  *
- * Inventory (direction.md 8.2), each with its reduced-motion branch:
- *   A1  hero entrance, first load only: the river ribbon draws itself while CSS moves the
- *       visible text and photos into place. Reduced: the entire hero is static.
- *   A2  section rail, scrubbed, >= 1024 px.            Reduced: full line and dot.
- *   A3  photo reveal (clip, scale, caption strip).      Reduced: visible.
- *   A4  photo parallax inside the frame, >= 768 px.     Reduced: off.
- *   A5  fleet spec rules.                               Reduced: visible.
- *   A6  service-area diagram.                           Reduced: visible.
- *   A7  page curtain on client-side navigation.         Reduced: no curtain.
- *   A8  header: solid after 64 px, hides on scroll down. Reduced: colour change only, never hides.
- *   A9  mobile menu panel.                              Reduced: panel appears at once.
- *   A10 gallery lightbox: scripts/lightbox.ts, loaded by the gallery page only. Reduced: instant.
- *   A11 micro-interactions: CSS only (global.css); reduced motion zeroes their durations.
- *
- * Lifecycle with Astro's <ClientRouter />: everything page-bound is set up on `astro:page-load`
- * and torn down on `astro:before-swap` (GSAP matchMedia revert, ScrollTrigger.killAll, Lenis
- * destroy, ticker callback removed, listeners aborted), so repeated navigations never stack
- * RAF loops or listeners.
+ * Cleans up every listener, ResizeObserver, IntersectionObserver, Lenis instance, and RAF loop
+ * on `astro:before-swap` via `AbortController` so <ClientRouter /> navigations never leak.
  */
 import { shouldAnimate } from "../lib/visibility";
-import { createCurtainState, curtainLoader, runIntroGuarded, wantsCurtain } from "./motion-logic";
+import { createCurtainState, curtainLoader, wantsCurtain } from "./motion-logic";
 
-type Gsap = typeof import("gsap").gsap;
-type ScrollTriggerT = typeof import("gsap/ScrollTrigger").ScrollTrigger;
 type LenisT = typeof import("lenis").default;
-type Motion = { gsap: Gsap; ScrollTrigger: ScrollTriggerT; Lenis: LenisT };
 
 const root = document.documentElement;
-const EASE_KERJA = "cubic-bezier(0.645, 0.045, 0.355, 1)"; // power2.inOut
-const EASE_KELUAR = "cubic-bezier(0.215, 0.61, 0.355, 1)"; // power3.out
-const CURTAIN_IN_MS = 220; // direction.md 13, decision 9
-const CURTAIN_OUT_MS = 280;
+const EASE_MIRADOR = "cubic-bezier(0.22, 0.61, 0.36, 1)";
+const LIQUID_IN_MS = 320;
+const LIQUID_OUT_MS = 360;
 
 const motionOk = () => shouldAnimate((q) => window.matchMedia(q));
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-// `.js` cancels the CSS-only 1 s fallback reveal of the hero ribbon; this script takes over.
 root.classList.add("js");
 
 let firstLoad = true;
 let page: AbortController | null = null;
-let teardownMotion: (() => void) | null = null;
-let motionLib: Promise<Motion | null> | null = null;
 let lenis: InstanceType<LenisT> | null = null;
+let lenisRaf = 0;
+let lenisPromise: Promise<LenisT | null> | null = null;
 
-/** Reveal the hero ribbon for good (also the safety net when GSAP is slow or never arrives). */
-function introDone() {
-  root.classList.add("intro-siap");
-  window.clearTimeout(introSafety);
-}
-const introSafety = window.setTimeout(introDone, 1000);
 const curtainState = createCurtainState();
 
-/** GSAP, ScrollTrigger and Lenis, bundled as separate chunks, fetched after first paint. */
-function loadMotion(): Promise<Motion | null> {
-  motionLib ??= new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-    .then(() =>
-      Promise.all([import("gsap"), import("gsap/ScrollTrigger"), import("lenis")]),
-    )
-    .then(([g, st, l]) => {
-      g.gsap.registerPlugin(st.ScrollTrigger);
-      return { gsap: g.gsap, ScrollTrigger: st.ScrollTrigger, Lenis: l.default };
-    })
-    .catch((err: unknown) => {
-      console.warn("motion unavailable; showing the static page", err instanceof Error ? err.name : err);
-      introDone();
-      return null;
-    });
-  return motionLib;
+function loadLenis(): Promise<LenisT | null> {
+  lenisPromise ??= import("lenis")
+    .then((m) => m.default)
+    .catch(() => null);
+  return lenisPromise;
 }
 
-// ------------------------------------------------------------------ page lifecycle
+function stopLenis() {
+  if (lenisRaf) {
+    cancelAnimationFrame(lenisRaf);
+    lenisRaf = 0;
+  }
+  lenis?.destroy();
+  lenis = null;
+}
+
+function startLenis(signal: AbortSignal) {
+  if (!motionOk()) return;
+  void loadLenis().then((LenisCtor) => {
+    if (!LenisCtor || signal.aborted || !motionOk()) return;
+    stopLenis();
+    lenis = new LenisCtor({ autoRaf: false, anchors: false });
+    const tick = (time: number) => {
+      if (signal.aborted || !lenis) return;
+      lenis.raf(time);
+      lenisRaf = requestAnimationFrame(tick);
+    };
+    lenisRaf = requestAnimationFrame(tick);
+  });
+}
+
+// ------------------------------------------------------------------ Page lifecycle
+
+function teardownPage() {
+  page?.abort();
+  page = null;
+  stopLenis();
+  root.classList.remove("menu-terbuka");
+}
 
 document.addEventListener("astro:page-load", () => {
   teardownPage();
@@ -85,323 +78,51 @@ document.addEventListener("astro:page-load", () => {
   const isFirst = firstLoad;
   firstLoad = false;
 
-  setupHeader(signal);
-  setupMenu(signal);
-  setupContactBar(signal);
-  setupAnchors(signal);
-  setupFleetRotation(signal);
-  // Opens the curtain only if this navigation closed it (never on back/forward).
-  if (curtainState.finish()) curtainOut();
-  else hideCurtain();
-
-  if (!motionOk()) {
-    introDone();
-    return;
+  const hadCurtain = curtainState.finish();
+  if (hadCurtain) {
+    curtainOut();
+  } else {
+    hideCurtain();
+    if (!isFirst && motionOk()) {
+      const frame = document.querySelector<HTMLElement>("[data-page-frame]");
+      frame?.animate(
+        [
+          { opacity: 0, transform: "translateY(12px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 380, easing: EASE_MIRADOR },
+      );
+    }
   }
-  // A1 plays on the very first load only; after a client-side navigation the curtain was the
-  // transition, so the new page's hero shows at once.
-  if (!isFirst) introDone();
-  void loadMotion().then((m) => {
-    if (!m || signal.aborted) return;
-    teardownMotion = setupMotion(m, isFirst && document.querySelector("[data-hero-judul]") !== null);
-  });
+
+  startLenis(signal);
+  setupMenu(signal);
+  setupAnchors(signal);
+  setupReveal(signal);
+  setupArchHero(signal);
+  setupSteppedShowcase(signal);
+  setupOrbit(signal);
+  setupGallery(signal);
+  setupContactForm(signal);
 });
 
 document.addEventListener("astro:before-swap", () => {
   teardownPage();
 });
 
-// The router copies the new document's <html> attributes, which drops our classes; put them back
-// before the new page paints so the ribbon never flashes hidden. The new page's curtain is only
-// closed when the curtain really closed for this navigation (forward links, not back/forward).
 document.addEventListener("astro:after-swap", () => {
-  root.classList.add("js", "intro-siap", "halaman-lanjutan");
+  root.classList.add("js", "halaman-lanjutan");
   if (curtainState.coverAfterSwap()) coverCurtainNow();
 });
 
-function teardownPage() {
-  page?.abort();
-  page = null;
-  teardownMotion?.();
-  teardownMotion = null;
-  root.classList.remove("menu-terbuka");
-}
-
-function setupFleetRotation(signal: AbortSignal) {
-  const panel = document.querySelector<HTMLElement>(".hero__armada");
-  if (!panel) return;
-  const choices = Array.from(panel.querySelectorAll<HTMLInputElement>('input[name="hero-armada"]'));
-  const stage = panel.querySelector<HTMLElement>(".hero__panggung");
-  if (!stage || choices.length < 2) return;
-  const slides = stage.querySelectorAll<HTMLElement>(".hero__foto");
-
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let hovered = window.matchMedia("(hover: hover)").matches && panel.matches(":hover");
-  let focused = panel.contains(document.activeElement);
-  let timer: number;
-  let start: { id: number; x: number; y: number } | null = null;
-  let swiped = false;
-
-  function advance(direction: number) {
-    const current = choices.findIndex((choice) => choice.checked);
-    const next = (current + direction + choices.length) % choices.length;
-    choices[next]!.checked = true;
-    return slides[next];
-  }
-
-  function schedule() {
-    window.clearInterval(timer);
-    if (start || hovered || focused || reduced.matches || document.hidden) return;
-    timer = window.setInterval(() => advance(1), 5000);
-  }
-
-  stage.addEventListener("dragstart", (event) => event.preventDefault(), { signal });
-  stage.addEventListener("pointerdown", (event) => {
-    if (!event.isPrimary || event.button !== 0) return;
-    const slide = (event.target as Element).closest(".hero__foto");
-    if (!slide) return;
-    swiped = false;
-    start = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    // Capture on the slide so a tap still activates its native service link.
-    slide.setPointerCapture(event.pointerId);
-    schedule();
-  }, { signal });
-  stage.addEventListener("pointerup", (event) => {
-    if (start?.id !== event.pointerId) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    start = null;
-    swiped = Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.25;
-    if (swiped) {
-      const direction = dx < 0 ? 1 : -1;
-      const slide = advance(direction);
-      if (!reduced.matches) {
-        slide?.animate([{ transform: `translateX(${direction * 30}%)` }, { transform: "none" }], {
-          duration: 280, easing: EASE_KELUAR,
-        });
-      }
-    }
-    schedule();
-  }, { signal });
-  stage.addEventListener("lostpointercapture", (event) => {
-    if (start?.id !== event.pointerId) return;
-    start = null;
-    schedule();
-  }, { signal });
-  stage.addEventListener("click", (event) => {
-    if (swiped && event.detail > 0) {
-      event.preventDefault();
-      event.stopPropagation();
-      swiped = false;
-    }
-  }, { signal, capture: true });
-  panel.addEventListener("change", schedule, { signal });
-  panel.addEventListener("pointerenter", (event) => {
-    hovered = event.pointerType !== "touch";
-    schedule();
-  }, { signal });
-  panel.addEventListener("pointerleave", () => {
-    hovered = false;
-    schedule();
-  }, { signal });
-  panel.addEventListener("focusin", (event) => {
-    focused = event.target instanceof Element && event.target.matches(":focus-visible");
-    schedule();
-  }, { signal });
-  panel.addEventListener("focusout", (event) => {
-    focused = event.relatedTarget instanceof Node && panel.contains(event.relatedTarget);
-    schedule();
-  }, { signal });
-  reduced.addEventListener("change", schedule, { signal });
-  document.addEventListener("visibilitychange", schedule, { signal });
-  signal.addEventListener("abort", () => window.clearInterval(timer), { once: true });
-  schedule();
-}
-
-// ------------------------------------------------------------------ GSAP: A1-A6 and Lenis
-
-function setupMotion(m: Motion, playIntro: boolean): () => void {
-  const { gsap, ScrollTrigger, Lenis } = m;
-  const mm = gsap.matchMedia();
-  let tickerFn: ((time: number) => void) | null = null;
-  let refreshTimer = 0;
-
-  mm.add(
-    {
-      motion: "(prefers-reduced-motion: no-preference)",
-      reduce: "(prefers-reduced-motion: reduce)",
-      wide: "(min-width: 1024px)",
-      tablet: "(min-width: 768px)",
-    },
-    (context) => {
-      const { motion, wide, tablet } = context.conditions as Record<string, boolean>;
-      if (!motion) {
-        // Reduced motion: no animation at all; matchMedia already reverted any motion state.
-        introDone();
-        return;
-      }
-
-      // Lenis (decision 8): only here, i.e. never under reduced motion. syncTouch stays off, so
-      // touch devices keep native scrolling. Driven by GSAP's ticker so ScrollTrigger stays in sync.
-      lenis = new Lenis({ autoRaf: false, anchors: false });
-      lenis.on("scroll", ScrollTrigger.update);
-      tickerFn = (time: number) => lenis?.raf(time * 1000);
-      gsap.ticker.add(tickerFn);
-      gsap.ticker.lagSmoothing(0);
-
-      if (playIntro) heroIntro(m);
-      else introDone();
-
-      const road = document.querySelector(".hero .pita__titik");
-      if (road) {
-        gsap.fromTo(road, { strokeDashoffset: 0 }, {
-          strokeDashoffset: -128,
-          ease: "none",
-          scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: true },
-        });
-      }
-
-      // A2 rail
-      if (wide) {
-        for (const section of document.querySelectorAll<HTMLElement>("[data-alur]")) {
-          const line = section.querySelector(".rel__garis");
-          const dot = section.querySelector(".rel__titik");
-          if (!line) continue;
-          gsap.fromTo(
-            line,
-            { scaleY: 0 },
-            { scaleY: 1, ease: "none", scrollTrigger: { trigger: section, start: "top 70%", end: "bottom 40%", scrub: 0.5 } },
-          );
-          if (dot) {
-            gsap.fromTo(
-              dot,
-              { scale: 0 },
-              { scale: 1, duration: 0.4, ease: "back.out(2)", scrollTrigger: { trigger: section, start: "top 70%", once: true } },
-            );
-          }
-        }
-      }
-
-      // A3 reveal + A4 parallax (photos outside the hero bridge; the bridge is part of A1)
-      for (const plate of document.querySelectorAll<HTMLElement>("[data-plat]")) {
-        const frame = plate.querySelector<HTMLElement>("[data-plat-bingkai]");
-        const img = plate.querySelector<HTMLImageElement>("[data-plat-img]");
-        const strip = plate.querySelector("[data-plat-strip]");
-        if (!frame || !img) continue;
-        const parallax = tablet && canParallax(img);
-        revealPhoto(m, frame, img, strip, { tablet, parallax, scrollTrigger: { trigger: plate, start: "top 85%", once: true } });
-        if (parallax) addParallax(m, frame, img);
-      }
-
-      // A5 fleet spec rules
-      for (const list of document.querySelectorAll<HTMLElement>("[data-spesifikasi]")) {
-        gsap.fromTo(
-          list.querySelectorAll("[data-spesifikasi-garis]"),
-          { scaleX: 0 },
-          { scaleX: 1, duration: 0.6, ease: "power2.out", stagger: 0.08, scrollTrigger: { trigger: list, start: "top 90%", once: true } },
-        );
-      }
-
-      // A6 service-area diagram: per area, segment, then dot, then text
-      for (const diagram of document.querySelectorAll<HTMLElement>("[data-alur-diagram]")) {
-        const tl = gsap.timeline({ scrollTrigger: { trigger: diagram, start: "top 80%", once: true } });
-        diagram.querySelectorAll<HTMLElement>("[data-alur-item]").forEach((item, i) => {
-          const at = i * 0.35;
-          const seg = item.querySelector("[data-alur-ruas]");
-          if (seg) tl.fromTo(seg, wide ? { scaleX: 0 } : { scaleY: 0 }, { ...(wide ? { scaleX: 1 } : { scaleY: 1 }), duration: 0.35, ease: "power2.inOut" }, at);
-          const dot = item.querySelector("[data-alur-titik]");
-          if (dot) tl.fromTo(dot, { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(2)" }, at);
-          const text = item.querySelector("[data-alur-teks]");
-          if (text) tl.fromTo(text, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power3.out" }, at + 0.15);
-        });
-      }
-
-      // Images change layout as they load (they have width/height, but be safe): refresh once.
-      const onImg = () => {
-        window.clearTimeout(refreshTimer);
-        refreshTimer = window.setTimeout(() => ScrollTrigger.refresh(), 150);
-      };
-      const imgs = [...document.querySelectorAll<HTMLImageElement>("main img")].filter((i) => !i.complete);
-      imgs.forEach((i) => i.addEventListener("load", onImg, { once: true }));
-
-      return () => {
-        imgs.forEach((i) => i.removeEventListener("load", onImg));
-        stopLenis(gsap);
-      };
-    },
-  );
-
-  function stopLenis(g: Gsap) {
-    if (tickerFn) g.ticker.remove(tickerFn);
-    tickerFn = null;
-    lenis?.destroy();
-    lenis = null;
-  }
-
-  return () => {
-    window.clearTimeout(refreshTimer);
-    mm.revert();
-    ScrollTrigger.killAll();
-    stopLenis(gsap);
-  };
-
-  // A1: the ribbon draws itself (1.8 s, power2.inOut). Only the ribbon has a pre-paint hidden
-  // state (decorative, never the LCP element). If the 1 s safety net already revealed it, the
-  // static ribbon stays: no redraw, nothing flashes. Any error still ends with introDone().
-  function heroIntro(mo: Motion) {
-    const g = mo.gsap;
-    const ribbon = document.querySelector<SVGElement>(".hero [data-pita]");
-    if (!ribbon || root.classList.contains("intro-siap")) return introDone();
-    runIntroGuarded(() => {
-      const paths = ribbon.querySelectorAll(".pita__alur, .pita__topeng");
-      g.set(paths, { strokeDashoffset: 1 });
-      g.set(ribbon, { opacity: 1 });
-      g.to(paths, { strokeDashoffset: 0, duration: 1.8, ease: "power2.inOut" });
-    }, introDone);
-  }
-}
-
-/** Parallax only where the photo is shown well below its natural width (direction.md 3.4 rule 2). */
-function canParallax(img: HTMLImageElement): boolean {
-  const natural = Number(img.getAttribute("width")) || img.naturalWidth;
-  return natural > 0 && img.clientWidth <= natural * 0.9;
-}
-
-/**
- * A3. Carry-forward (a): when A4 parallax will run, the photo keeps its fixed 1.06 overscan (no
- * scale tween ending at 1, which would leave A4 without room); otherwise it settles from 1.06 to 1.
- * Below 768 px: clip only, 600 ms, no scale.
- */
-function revealPhoto(
-  m: Motion,
-  frame: HTMLElement,
-  img: HTMLImageElement,
-  strip: Element | null,
-  opts: { tablet: boolean; parallax: boolean; scrollTrigger?: Record<string, unknown>; timeline?: gsap.core.Timeline },
-) {
-  const { gsap } = m;
-  const tl = opts.timeline ?? gsap.timeline({ scrollTrigger: opts.scrollTrigger });
-  const clipDur = opts.tablet ? 0.9 : 0.6;
-  tl.fromTo(frame, { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: clipDur, ease: "power3.out" }, 0);
-  if (opts.tablet && !opts.parallax) tl.fromTo(img, { scale: 1.06 }, { scale: 1, duration: 1.2, ease: "power2.out" }, 0);
-  if (strip) tl.fromTo(strip, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power3.out" }, 0.5);
-  return tl;
-}
-
-/** A4: +-3 % travel at a fixed 1.06 scale, scrubbed. */
-function addParallax(m: Motion, frame: HTMLElement, img: HTMLImageElement) {
-  m.gsap.set(img, { scale: 1.06 });
-  m.gsap.fromTo(
-    img,
-    { yPercent: -3 },
-    { yPercent: 3, ease: "none", scrollTrigger: { trigger: frame, start: "top bottom", end: "bottom top", scrub: 0.5 } },
-  );
-}
-
-// ------------------------------------------------------------------ A7 page curtain
+// ------------------------------------------------------------------ GPU-composited liquid wipe
 
 function curtain(): HTMLElement | null {
   return document.getElementById("tirai");
+}
+
+function curtainWave(el: HTMLElement): HTMLElement | null {
+  return el.querySelector<HTMLElement>("[data-tirai-gelombang]");
 }
 
 document.addEventListener("astro:before-preparation", (event) => {
@@ -411,93 +132,705 @@ document.addEventListener("astro:before-preparation", (event) => {
     to: URL;
     loader: () => Promise<void>;
   };
-  // A new navigation starts clean: a flag left by an aborted one can never stick.
   curtainState.reset();
-  // No curtain: reduced motion, browser back/forward, or an anchor on the same page.
-  if (!wantsCurtain({ reducedMotion: !motionOk(), navigationType: e.navigationType, from: e.from, to: e.to })) return;
+  if (!wantsCurtain({ reducedMotion: !motionOk(), navigationType: e.navigationType, from: e.from, to: e.to })) {
+    return;
+  }
   const el = curtain();
   if (!el) return;
-  // The page is fetched while the curtain closes; a slow load simply keeps it closed. A failed
-  // load resets the state and uncovers the page.
   e.loader = curtainLoader(() => curtainIn(el), e.loader, curtainState, hideCurtain);
 });
 
 function curtainIn(el: HTMLElement): Promise<void> {
+  const wave = curtainWave(el);
+  if (!wave) return Promise.resolve();
+  wave.getAnimations().forEach((a) => a.cancel());
   el.style.visibility = "visible";
-  const anim = el.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)" }], {
-    duration: CURTAIN_IN_MS,
-    easing: EASE_KERJA,
-    fill: "forwards",
-  });
-  return anim.finished.then(() => undefined, () => undefined);
+  const anim = wave.animate(
+    [{ transform: "translate3d(-134vw, 0, 0)" }, { transform: "translate3d(0, 0, 0)" }],
+    { duration: LIQUID_IN_MS, easing: "cubic-bezier(0.55, 0.05, 0.35, 1)", fill: "forwards" },
+  );
+  return anim.finished.then(
+    () => undefined,
+    () => undefined,
+  );
 }
 
-/** After the swap the new page has a fresh, hidden curtain: close it before the first paint. */
 function coverCurtainNow() {
   const el = curtain();
   if (!el) return;
+  const wave = curtainWave(el);
+  if (wave) {
+    wave.getAnimations().forEach((a) => a.cancel());
+    wave.style.transform = "translate3d(0, 0, 0)";
+  }
   el.style.visibility = "visible";
-  el.style.clipPath = "inset(0 0% 0 0)";
 }
 
-/** Back to the resting state (hidden, no animation). */
 function hideCurtain() {
   const el = curtain();
   if (!el) return;
-  el.getAnimations().forEach((a) => a.cancel());
+  const wave = curtainWave(el);
+  if (wave) {
+    wave.getAnimations().forEach((a) => a.cancel());
+    wave.style.transform = "";
+  }
   el.style.visibility = "";
-  el.style.clipPath = "";
 }
 
 function curtainOut() {
   const el = curtain();
   if (!el) return;
-  const anim = el.animate([{ clipPath: "inset(0 0% 0 0)" }, { clipPath: "inset(0 0 0 100%)" }], {
-    duration: CURTAIN_OUT_MS,
-    easing: EASE_KERJA,
-    fill: "forwards",
-  });
+  const wave = curtainWave(el);
+  if (!wave) {
+    hideCurtain();
+    return;
+  }
+  wave.getAnimations().forEach((a) => a.cancel());
+  el.style.visibility = "visible";
+  const anim = wave.animate(
+    [{ transform: "translate3d(0, 0, 0)" }, { transform: "translate3d(134vw, 0, 0)" }],
+    { duration: LIQUID_OUT_MS, easing: "cubic-bezier(0.32, 0.08, 0.24, 1)", fill: "forwards" },
+  );
   void anim.finished.then(
-    () => {
-      el.style.visibility = "hidden";
-      el.style.clipPath = "";
-      anim.cancel();
-    },
+    () => hideCurtain(),
     () => undefined,
   );
 }
 
-// ------------------------------------------------------------------ A8 header
+// ------------------------------------------------------------------ Scroll reveal & hairlines
 
-function setupHeader(signal: AbortSignal) {
-  const header = document.querySelector<HTMLElement>("[data-kop]");
-  if (!header) return;
-  let lastY = window.scrollY;
-  let ticking = false;
-  const update = () => {
-    ticking = false;
-    const y = window.scrollY;
-    header.classList.toggle("is-padat", y > 64);
-    const hide = motionOk() && y > 160 && y > lastY && !header.contains(document.activeElement) && !root.classList.contains("menu-terbuka");
-    if (y < lastY || y <= 160) header.classList.remove("is-sembunyi");
-    else if (hide) header.classList.add("is-sembunyi");
-    lastY = y;
-  };
-  window.addEventListener(
-    "scroll",
-    () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(update);
+function setupReveal(signal: AbortSignal) {
+  const targets = [...document.querySelectorAll<HTMLElement>("[data-reveal]")];
+  if (targets.length === 0) return;
+
+  if (!motionOk() || !("IntersectionObserver" in window)) {
+    for (const el of targets) el.classList.add("is-visible");
+    return;
+  }
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const el = entry.target as HTMLElement;
+        if (entry.isIntersecting) {
+          el.classList.add("is-visible");
+          if (el.hasAttribute("data-reveal-once")) io.unobserve(el);
+        } else if (!el.hasAttribute("data-reveal-once")) {
+          el.classList.remove("is-visible");
+        }
       }
     },
-    { passive: true, signal },
+    { threshold: 0.12 },
   );
-  header.addEventListener("focusin", () => header.classList.remove("is-sembunyi"), { signal });
-  update();
+
+  for (const el of targets) io.observe(el);
+  signal.addEventListener("abort", () => io.disconnect(), { once: true });
 }
 
-// ------------------------------------------------------------------ A9 mobile menu
+// ------------------------------------------------------------------ ArchHero
+
+function computeArchMetrics(w: number, h: number) {
+  const isMobile = w < 760;
+  const r = (isMobile ? Math.min(w * 0.63, 280) : Math.min(w * 0.33, 470)) / 2;
+  const top = isMobile ? h * 0.17 : h * 0.09;
+  const bot = isMobile ? h * 0.65 : h * 0.7;
+  return {
+    isMobile,
+    W: w,
+    H: h,
+    cx: w / 2,
+    r,
+    ry: r * (isMobile ? 1.16 : 1.3),
+    top,
+    bot,
+    oy: (top + bot) / 2,
+    wy: isMobile ? (top + bot) / 2 : h * 0.42,
+    kend: Math.min(9.2, Math.max(4.5, (w * 1.95) / (2 * r))),
+  };
+}
+
+function archPath(m: ReturnType<typeof computeArchMetrics>, scale: number) {
+  const n = m.r * scale;
+  const ry = m.ry * scale;
+  const i = m.oy + (m.top - m.oy) * scale;
+  const a = m.oy + (m.bot - m.oy) * scale;
+  const o = Math.min(i + ry, a);
+  const left = m.cx - n;
+  const right = m.cx + n;
+  const f = (v: number) => v.toFixed(1);
+  return `M${f(-2 * m.W)} ${f(-2 * m.H)} H${f(3 * m.W)} V${f(3 * m.H)} H${f(-2 * m.W)} Z M${f(left)} ${f(a)} L${f(left)} ${f(o)} A${f(n)} ${f(ry)} 0 0 1 ${f(right)} ${f(o)} L${f(right)} ${f(a)} Z`;
+}
+
+function setupArchHero(signal: AbortSignal) {
+  const section = document.querySelector<HTMLElement>("[data-arch-hero]");
+  if (!section) return;
+  const stage = section.querySelector<HTMLElement>("[data-arch-stage]");
+  const svg = section.querySelector<SVGSVGElement>("[data-arch-svg]");
+  const path = section.querySelector<SVGPathElement>("[data-arch-path]");
+  const bg = section.querySelector<HTMLElement>("[data-arch-bg]");
+  const word = section.querySelector<HTMLElement>("[data-arch-word]");
+  const bottom = section.querySelector<HTMLElement>("[data-arch-bottom]");
+  const hint = section.querySelector<HTMLElement>("[data-arch-hint]");
+  if (!stage || !svg || !path) return;
+
+  let size = { w: 1280, h: 820 };
+  let top = 0;
+  let span = 1;
+  let raf = 0;
+
+  const applyProgress = (p: number) => {
+    const m = computeArchMetrics(size.w, size.h);
+    const eased = 1 - Math.pow(1 - p, 2.1);
+    const archScale = 1 + (m.kend - 1) * Math.pow(eased, 1.45);
+    svg.setAttribute("viewBox", `0 0 ${size.w} ${size.h}`);
+    path.setAttribute("d", archPath(m, archScale));
+
+    if (bg) {
+      const imgScale = 1.24 - 0.24 * eased;
+      bg.style.transform = `scale(${imgScale.toFixed(4)})`;
+    }
+    if (word) {
+      const wordFade = clamp01(1 - p / 0.52);
+      const wordRise = p * -56;
+      word.style.top = `${m.wy.toFixed(1)}px`;
+      word.style.opacity = wordFade.toFixed(3);
+      word.style.transform = `translate(-50%, calc(-50% + ${wordRise.toFixed(1)}px)) scale(${(1 + p * 0.16).toFixed(4)})`;
+    }
+    if (bottom) {
+      const textFade = clamp01(1 - p / 0.24);
+      bottom.style.opacity = textFade.toFixed(3);
+      bottom.style.transform = `translateY(${((1 - textFade) * 18).toFixed(1)}px)`;
+    }
+    if (hint) {
+      hint.style.opacity = m.isMobile || !motionOk() ? "0" : clamp01(1 - p / 0.1).toFixed(3);
+    }
+  };
+
+  const measure = () => {
+    const rect = stage.getBoundingClientRect();
+    if (rect.width && rect.height) {
+      size = { w: Math.round(rect.width), h: Math.round(rect.height) };
+    }
+    const secRect = section.getBoundingClientRect();
+    top = secRect.top + window.scrollY;
+    span = Math.max(1, secRect.height - window.innerHeight);
+  };
+
+  const tick = () => {
+    raf = 0;
+    if (!motionOk()) {
+      applyProgress(1);
+      return;
+    }
+    const p = clamp01((window.scrollY - top) / span);
+    applyProgress(p);
+  };
+
+  const ro = new ResizeObserver(() => {
+    measure();
+    tick();
+  });
+  ro.observe(stage);
+
+  measure();
+  tick();
+
+  if (motionOk()) {
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (!raf) raf = requestAnimationFrame(tick);
+      },
+      { passive: true, signal },
+    );
+    window.addEventListener(
+      "resize",
+      () => {
+        measure();
+        tick();
+      },
+      { passive: true, signal },
+    );
+  }
+
+  signal.addEventListener(
+    "abort",
+    () => {
+      if (raf) cancelAnimationFrame(raf);
+      ro.disconnect();
+    },
+    { once: true },
+  );
+}
+
+// ------------------------------------------------------------------ SteppedShowcase
+
+function setupSteppedShowcase(signal: AbortSignal) {
+  const section = document.querySelector<HTMLElement>("[data-stepped]");
+  if (!section) return;
+  const items = [...section.querySelectorAll<HTMLElement>("[data-stepped-item]")];
+  const buttons = [...section.querySelectorAll<HTMLButtonElement>("[data-stepped-btn]")];
+  const slides = [...section.querySelectorAll<HTMLElement>("[data-stepped-slide]")];
+  if (items.length === 0) return;
+
+  if (motionOk()) {
+    section.style.height = `calc(100vh + ${items.length * 46}vh)`;
+  }
+
+  let activeIdx = 0;
+  let metrics = { top: 0, span: 1 };
+  let raf = 0;
+
+  const setActive = (next: number) => {
+    if (next === activeIdx && items[next]?.classList.contains("is-active")) return;
+    activeIdx = next;
+    items.forEach((li, idx) => li.classList.toggle("is-active", idx === next));
+    buttons.forEach((btn, idx) => {
+      if (idx === next) btn.setAttribute("aria-current", "true");
+      else btn.removeAttribute("aria-current");
+    });
+    slides.forEach((slide, idx) => slide.classList.toggle("is-active", idx === next));
+  };
+
+  const recalc = () => {
+    const rect = section.getBoundingClientRect();
+    metrics = {
+      top: rect.top + window.scrollY,
+      span: Math.max(1, rect.height - window.innerHeight),
+    };
+  };
+
+  const onScroll = () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const p = clamp01((window.scrollY - metrics.top) / metrics.span);
+      const nextIdx = Math.min(items.length - 1, Math.floor(p * items.length));
+      setActive(nextIdx);
+    });
+  };
+
+  buttons.forEach((btn, idx) => {
+    btn.addEventListener(
+      "click",
+      () => {
+        setActive(idx);
+        if (!motionOk()) return;
+        recalc();
+        const targetY = Math.round(metrics.top + metrics.span * ((idx + 0.5) / items.length));
+        if (lenis) lenis.scrollTo(targetY);
+        else window.scrollTo({ top: targetY, behavior: "smooth" });
+      },
+      { signal },
+    );
+  });
+
+  if (motionOk()) {
+    recalc();
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true, signal });
+    window.addEventListener("resize", recalc, { passive: true, signal });
+  }
+
+  signal.addEventListener(
+    "abort",
+    () => {
+      if (raf) cancelAnimationFrame(raf);
+    },
+    { once: true },
+  );
+}
+
+// ------------------------------------------------------------------ ServiceAreaOrbit
+
+const ORBIT_ANGLES = [-2.25, -0.78, 0.72, 2.38];
+
+function setupOrbit(signal: AbortSignal) {
+  const wrap = document.querySelector<HTMLElement>("[data-orbit]");
+  if (!wrap) return;
+  const svg = wrap.querySelector<SVGSVGElement>("[data-orbit-svg]");
+  const ring = wrap.querySelector<SVGCircleElement>("[data-orbit-ring]");
+  const center = wrap.querySelector<HTMLElement>("[data-orbit-center]");
+  const nodeEls = [...wrap.querySelectorAll<HTMLButtonElement>("[data-orbit-node]")];
+  const lineEls = [...wrap.querySelectorAll<SVGLineElement>("[data-orbit-line]")];
+  if (!svg || nodeEls.length === 0) return;
+
+  let box = { w: 1200, h: 520 };
+  let selected: number | null = null;
+  let raf = 0;
+
+  const getMetrics = () => {
+    const isSmall = box.w < 640;
+    const cx = box.w / 2;
+    const cy = box.h / 2;
+    const hubRadius = isSmall ? 40 : 58;
+    const rx = isSmall ? box.w * 0.34 : Math.min(box.w * 0.35, 390);
+    const ry = isSmall ? box.h * 0.33 : box.h * 0.35;
+    const nodes = nodeEls.map((_, i) => {
+      const angle = ORBIT_ANGLES[i % ORBIT_ANGLES.length]!;
+      return {
+        x: cx + Math.cos(angle) * rx,
+        y: cy + Math.sin(angle) * ry,
+        phase: i * 1.45,
+        fx: 0.00045 + i * 0.00009,
+        fy: 0.00038 + i * 0.00007,
+      };
+    });
+    return { cx, cy, hubRadius, rx, ry, nodes };
+  };
+
+  const layoutStatic = () => {
+    const m = getMetrics();
+    svg.setAttribute("width", String(box.w));
+    svg.setAttribute("height", String(box.h));
+    svg.setAttribute("viewBox", `0 0 ${box.w} ${box.h}`);
+    if (ring) {
+      ring.setAttribute("cx", String(m.cx));
+      ring.setAttribute("cy", String(m.cy));
+      ring.setAttribute("r", (Math.min(m.rx, m.ry) * 0.68).toFixed(1));
+    }
+    m.nodes.forEach((node, idx) => {
+      const el = nodeEls[idx];
+      const line = lineEls[idx];
+      if (el) {
+        el.style.left = `${node.x.toFixed(1)}px`;
+        el.style.top = `${node.y.toFixed(1)}px`;
+        el.style.transform = "translate3d(0, 0, 0)";
+      }
+      if (line) {
+        line.setAttribute("x1", String(m.cx));
+        line.setAttribute("y1", String(m.cy));
+        line.setAttribute("x2", node.x.toFixed(1));
+        line.setAttribute("y2", node.y.toFixed(1));
+      }
+    });
+  };
+
+  const measure = () => {
+    const rect = wrap.getBoundingClientRect();
+    if (!rect.width) return;
+    const w = Math.round(rect.width);
+    const h = w < 640 ? 440 : 520;
+    if (w !== box.w || h !== box.h) {
+      box = { w, h };
+      wrap.style.height = `${h}px`;
+      layoutStatic();
+    }
+  };
+
+  nodeEls.forEach((btn, idx) => {
+    btn.addEventListener(
+      "click",
+      () => {
+        selected = selected === idx ? null : idx;
+        nodeEls.forEach((el, i) => el.classList.toggle("is-selected", i === selected));
+        lineEls.forEach((line, i) => line.classList.toggle("is-selected", i === selected));
+      },
+      { signal },
+    );
+  });
+
+  const ro = new ResizeObserver(measure);
+  ro.observe(wrap);
+  measure();
+  layoutStatic();
+
+  if (motionOk()) {
+    const pointer = { x: 0, y: 0, px: -9999, py: -9999, on: false };
+    const smooth = { x: 0, y: 0, px: -9999, py: -9999 };
+    const start = performance.now();
+
+    window.addEventListener(
+      "mousemove",
+      (e) => {
+        const rect = wrap.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const inside = sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height;
+        pointer.on = inside;
+        pointer.x = inside ? Math.max(-1, Math.min(1, (sx - rect.width / 2) / (rect.width / 2))) : 0;
+        pointer.y = inside ? Math.max(-1, Math.min(1, (sy - rect.height / 2) / (rect.height / 2))) : 0;
+        pointer.px = inside ? sx : -9999;
+        pointer.py = inside ? sy : -9999;
+      },
+      { passive: true, signal },
+    );
+
+    wrap.addEventListener(
+      "mouseleave",
+      () => {
+        pointer.on = false;
+        pointer.x = 0;
+        pointer.y = 0;
+      },
+      { signal },
+    );
+
+    const animate = (now: number) => {
+      if (signal.aborted) return;
+      const t = now - start;
+      const m = getMetrics();
+      smooth.x += (pointer.x - smooth.x) * 0.07;
+      smooth.y += (pointer.y - smooth.y) * 0.07;
+      if (pointer.on) {
+        smooth.px = smooth.px < -1000 ? pointer.px : smooth.px + (pointer.px - smooth.px) * 0.16;
+        smooth.py = smooth.py < -1000 ? pointer.py : smooth.py + (pointer.py - smooth.py) * 0.16;
+      } else {
+        smooth.px = -9999;
+        smooth.py = -9999;
+      }
+
+      const hubX = m.cx - smooth.x * 8;
+      const hubY = m.cy - smooth.y * 8;
+      if (center) {
+        center.style.transform = `translate3d(${(hubX - m.cx).toFixed(1)}px, ${(hubY - m.cy).toFixed(1)}px, 0)`;
+      }
+
+      m.nodes.forEach((node, idx) => {
+        const nodeEl = nodeEls[idx];
+        const lineEl = lineEls[idx];
+        if (!nodeEl) return;
+
+        let nx = node.x + smooth.x * 14 + Math.sin(t * node.fx + node.phase) * 7;
+        let ny = node.y + smooth.y * 14 + Math.cos(t * node.fy + node.phase) * 6;
+
+        const dx = nx - smooth.px;
+        const dy = ny - smooth.py;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 170 && dist > 0.1) {
+          const push = Math.pow(1 - dist / 170, 2) * 22;
+          nx += (dx / dist) * push;
+          ny += (dy / dist) * push;
+        }
+
+        nodeEl.style.transform = `translate3d(${(nx - node.x).toFixed(1)}px, ${(ny - node.y).toFixed(1)}px, 0)`;
+
+        if (lineEl) {
+          const ldx = nx - hubX;
+          const ldy = ny - hubY;
+          const len = Math.hypot(ldx, ldy) || 1;
+          const ux = ldx / len;
+          const uy = ldy / len;
+          lineEl.setAttribute("x1", (hubX + ux * (m.hubRadius + 10)).toFixed(1));
+          lineEl.setAttribute("y1", (hubY + uy * (m.hubRadius + 10)).toFixed(1));
+          lineEl.setAttribute("x2", (nx - ux * 64).toFixed(1));
+          lineEl.setAttribute("y2", (ny - uy * 30).toFixed(1));
+        }
+      });
+
+      raf = requestAnimationFrame(animate);
+    };
+
+    raf = requestAnimationFrame(animate);
+  }
+
+  signal.addEventListener(
+    "abort",
+    () => {
+      if (raf) cancelAnimationFrame(raf);
+      ro.disconnect();
+    },
+    { once: true },
+  );
+}
+
+// ------------------------------------------------------------------ Gallery & Lightbox
+
+function setupGallery(signal: AbortSignal) {
+  const galleries = [...document.querySelectorAll<HTMLElement>("[data-galeri]")];
+  for (const gRoot of galleries) {
+    setupOneGallery(gRoot, signal);
+  }
+}
+
+function setupOneGallery(gRoot: HTMLElement, signal: AbortSignal) {
+  const dialog = gRoot.querySelector<HTMLDialogElement>("[data-lightbox]");
+  const card = dialog?.querySelector<HTMLElement>("[data-lightbox-card]");
+  const img = dialog?.querySelector<HTMLImageElement>("[data-lightbox-img]");
+  const caption = dialog?.querySelector<HTMLElement>("[data-lightbox-caption]");
+  const altEl = dialog?.querySelector<HTMLElement>("[data-lightbox-alt]");
+  const label = dialog?.querySelector<HTMLElement>("[data-lightbox-label]");
+  const counter = dialog?.querySelector<HTMLElement>("[data-lightbox-hitung]");
+  const prev = dialog?.querySelector<HTMLButtonElement>("[data-lightbox-prev]");
+  const next = dialog?.querySelector<HTMLButtonElement>("[data-lightbox-next]");
+  const close = dialog?.querySelector<HTMLButtonElement>("[data-lightbox-tutup]");
+
+  const cells = () => [...gRoot.querySelectorAll<HTMLElement>("[data-galeri-sel]")];
+  const visible = () => cells().filter((c) => !c.hidden);
+
+  // Filter tabs
+  gRoot.addEventListener(
+    "click",
+    (e) => {
+      const chip = (e.target as Element | null)?.closest<HTMLAnchorElement>("[data-galeri-saring]");
+      if (!chip || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      const key = chip.dataset.galeriSaring ?? "all";
+      const isCompact = gRoot.hasAttribute("data-compact");
+      let shown = 0;
+      for (const cell of cells()) {
+        const matches =
+          key === "all" ||
+          (key === "office" && cell.dataset.kategori === "office") ||
+          ((key === "land" || key === "river") && cell.dataset.opGroup === key);
+        const show = matches && (!isCompact || shown < 4);
+        if (matches) shown += 1;
+        cell.hidden = !show;
+        if (show && motionOk()) {
+          cell.animate(
+            [
+              { opacity: 0, transform: "translateY(14px)" },
+              { opacity: 1, transform: "none" },
+            ],
+            { duration: 360, easing: EASE_MIRADOR },
+          );
+        }
+      }
+      for (const c of gRoot.querySelectorAll<HTMLAnchorElement>("[data-galeri-saring]")) {
+        const active = c === chip;
+        c.classList.toggle("is-active", active);
+        if (active) c.setAttribute("aria-current", "true");
+        else c.removeAttribute("aria-current");
+      }
+      if (window.location.pathname.includes("/galeri")) {
+        history.replaceState(history.state, "", chip.href);
+      }
+    },
+    { signal },
+  );
+
+  if (!dialog || !img || !caption || !label || !counter || !prev || !next || !close) return;
+
+  const countFormat = dialog.dataset.hitung ?? "{n} / {total}";
+  let index = 0;
+  let opener: HTMLElement | null = null;
+  let closing: Animation | null = null;
+
+  for (const link of gRoot.querySelectorAll<HTMLAnchorElement>("[data-galeri-buka]")) {
+    link.setAttribute("aria-haspopup", "dialog");
+  }
+
+  function show(i: number) {
+    const list = visible();
+    if (list.length === 0) return;
+    index = (i + list.length) % list.length;
+    const cell = list[index]!;
+    const thumb = cell.querySelector<HTMLImageElement>("img");
+    if (!thumb) return;
+    for (const attr of ["width", "height"] as const) {
+      const v = thumb.getAttribute(attr);
+      if (v) img!.setAttribute(attr, v);
+      else img!.removeAttribute(attr);
+    }
+    img!.alt = thumb.alt;
+    img!.src = thumb.currentSrc || thumb.src;
+    caption!.textContent = cell.querySelector("[data-galeri-caption]")?.textContent?.trim() ?? "";
+    if (altEl) altEl.textContent = thumb.alt;
+    const cat = cell.querySelector("[data-galeri-label]")?.textContent?.trim() ?? "";
+    label!.textContent = cat;
+    label!.hidden = cat === "";
+    counter!.textContent = countFormat.replace("{n}", String(index + 1)).replace("{total}", String(list.length));
+    const single = list.length < 2;
+    prev!.hidden = single;
+    next!.hidden = single;
+  }
+
+  function open(cell: HTMLElement, from: HTMLElement) {
+    opener = from;
+    closing?.cancel();
+    closing = null;
+    show(visible().indexOf(cell));
+    dialog!.showModal();
+    close!.focus();
+    if (motionOk()) {
+      dialog!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: EASE_MIRADOR });
+      card?.animate(
+        [
+          { opacity: 0, transform: "translateY(20px) scale(0.97)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 360, easing: EASE_MIRADOR },
+      );
+    }
+  }
+
+  function hide(animated = true) {
+    if (!dialog!.open || closing) return;
+    if (!animated || !motionOk()) {
+      dialog!.close();
+      return;
+    }
+    closing = dialog!.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: EASE_MIRADOR });
+    void closing.finished.then(
+      () => {
+        closing = null;
+        if (dialog!.open) dialog!.close();
+      },
+      () => {
+        closing = null;
+      },
+    );
+  }
+
+  gRoot.addEventListener(
+    "click",
+    (e) => {
+      const link = (e.target as Element | null)?.closest<HTMLAnchorElement>("[data-galeri-buka]");
+      if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const cell = link.closest<HTMLElement>("[data-galeri-sel]");
+      if (!cell) return;
+      e.preventDefault();
+      open(cell, link);
+    },
+    { signal },
+  );
+
+  prev.addEventListener("click", () => show(index - 1), { signal });
+  next.addEventListener("click", () => show(index + 1), { signal });
+  close.addEventListener("click", () => hide(), { signal });
+  dialog.addEventListener(
+    "cancel",
+    (e) => {
+      e.preventDefault();
+      hide();
+    },
+    { signal },
+  );
+  dialog.addEventListener("click", (e) => e.target === dialog && hide(), { signal });
+  dialog.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        show(index - 1);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        show(index + 1);
+      } else if (e.key === "Tab") {
+        const buttons = [prev, next, close].filter((b) => !b.hidden);
+        const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        e.preventDefault();
+        const step = e.shiftKey ? -1 : 1;
+        buttons[(at + step + buttons.length) % buttons.length]?.focus();
+      }
+    },
+    { signal },
+  );
+  dialog.addEventListener(
+    "close",
+    () => {
+      img.removeAttribute("src");
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      opener = null;
+    },
+    { signal },
+  );
+
+  signal.addEventListener("abort", () => hide(false), { once: true });
+}
+
+// ------------------------------------------------------------------ Fullscreen Editorial Menu Drawer
 
 function setupMenu(signal: AbortSignal) {
   const opener = document.querySelector<HTMLAnchorElement>("[data-menu-buka]");
@@ -505,37 +838,45 @@ function setupMenu(signal: AbortSignal) {
   const closer = panel?.querySelector<HTMLButtonElement>("[data-menu-tutup]");
   if (!opener || !panel || !closer) return;
 
-  // Without JS this is a link to the footer navigation; with JS it is the menu button.
   opener.setAttribute("role", "button");
   opener.setAttribute("aria-expanded", "false");
-  const outside = () =>
-    [...document.querySelectorAll<HTMLElement>("[data-kop], main, [data-kaki], [data-bar-kontak]")];
+  const outside = () => [...document.querySelectorAll<HTMLElement>("[data-kop], main, [data-kaki]")];
 
   const open = () => {
     panel.hidden = false;
     opener.setAttribute("aria-expanded", "true");
     outside().forEach((el) => (el.inert = true));
     root.classList.add("menu-terbuka");
+    document.body.style.overflow = "hidden";
     lenis?.stop();
+
     if (motionOk()) {
-      panel.animate([{ clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0 0 0% 0)" }], { duration: 450, easing: EASE_KERJA });
+      panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, easing: EASE_MIRADOR });
       panel.querySelectorAll<HTMLElement>("[data-menu-tautan]").forEach((el, i) => {
-        el.animate([{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }], {
-          duration: 380,
-          delay: 250 + i * 50,
-          easing: EASE_KELUAR,
-          fill: "backwards",
-        });
+        el.animate(
+          [
+            { opacity: 0, transform: "translateY(18px)" },
+            { opacity: 1, transform: "none" },
+          ],
+          {
+            duration: 450,
+            delay: 60 + i * 45,
+            easing: EASE_MIRADOR,
+            fill: "backwards",
+          },
+        );
       });
     }
     panel.querySelector<HTMLElement>("a, button:not([data-menu-tutup])")?.focus();
   };
+
   const close = (returnFocus = true) => {
     if (panel.hidden) return;
     panel.hidden = true;
     opener.setAttribute("aria-expanded", "false");
     outside().forEach((el) => (el.inert = false));
     root.classList.remove("menu-terbuka");
+    document.body.style.overflow = "";
     lenis?.start();
     if (returnFocus) opener.focus();
   };
@@ -568,7 +909,9 @@ function setupMenu(signal: AbortSignal) {
         return;
       }
       if (e.key !== "Tab") return;
-      const items = [...panel.querySelectorAll<HTMLElement>("a[href], button")].filter((el) => !el.hasAttribute("disabled"));
+      const items = [...panel.querySelectorAll<HTMLElement>("a[href], button")].filter(
+        (el) => !el.hasAttribute("disabled"),
+      );
       const first = items[0];
       const last = items[items.length - 1];
       if (!first || !last) return;
@@ -582,33 +925,49 @@ function setupMenu(signal: AbortSignal) {
     },
     { signal },
   );
-  // A link in the panel navigates; close without stealing focus back.
-  panel.addEventListener("click", (e) => {
-    if ((e.target as Element).closest("a")) close(false);
-  }, { signal });
-  // Growing past the breakpoint hides the button; never leave the page inert.
-  window.matchMedia("(min-width: 1024px)").addEventListener("change", (e) => e.matches && close(false), { signal });
-  signal.addEventListener("abort", () => close(false));
+  panel.addEventListener(
+    "click",
+    (e) => {
+      if ((e.target as Element).closest("a")) close(false);
+    },
+    { signal },
+  );
+  signal.addEventListener("abort", () => close(false), { once: true });
 }
 
-// ------------------------------------------------------------------ mobile contact bar (3.2)
+// ------------------------------------------------------------------ Contact Enquiry Form
 
-function setupContactBar(signal: AbortSignal) {
-  const bar = document.querySelector<HTMLElement>("[data-bar-kontak]");
-  const footer = document.querySelector<HTMLElement>("[data-kaki]");
-  if (!bar || !footer || !("IntersectionObserver" in window)) return;
-  const io = new IntersectionObserver(([entry]) => bar.classList.toggle("is-sembunyi", Boolean(entry?.isIntersecting)));
-  io.observe(footer);
-  signal.addEventListener("abort", () => io.disconnect());
+function setupContactForm(signal: AbortSignal) {
+  const form = document.querySelector<HTMLFormElement>("[data-contact-form]");
+  if (!form) return;
+
+  form.addEventListener(
+    "submit",
+    (e) => {
+      e.preventDefault();
+      const digits = form.dataset.waDigits;
+      if (!digits) return;
+      const locale = form.dataset.locale === "en" ? "en" : "id";
+      const companyTitle = form.dataset.company || "PT Srikandi Batanghari Indonesia";
+      const fd = new FormData(form);
+      const name = String(fd.get("name") ?? "").trim() || "-";
+      const company = String(fd.get("company") ?? "").trim() || "-";
+      const service = String(fd.get("service") ?? "").trim() || "-";
+      const message = String(fd.get("message") ?? "").trim() || "-";
+
+      const composed =
+        locale === "id"
+          ? `Halo ${companyTitle}.\nNama: ${name}\nPerusahaan: ${company}\nLayanan: ${service}\nPesan: ${message}`
+          : `Hello ${companyTitle}.\nName: ${name}\nCompany: ${company}\nService: ${service}\nMessage: ${message}`;
+      const url = `https://wa.me/${digits}?text=${encodeURIComponent(composed)}`;
+      window.open(url, "_blank", "noopener,noreferrer");
+    },
+    { signal },
+  );
 }
 
-// ------------------------------------------------------------------ same-page anchors
+// ------------------------------------------------------------------ Same-page anchors
 
-/**
- * Same-page `#` links (skip link, footer fallback of the menu control): scroll with Lenis when it
- * runs, natively otherwise, and always move keyboard focus to the target. Runs in the capture
- * phase so the router (which skips prevented clicks) and Lenis do not also handle the jump.
- */
 function setupAnchors(signal: AbortSignal) {
   document.addEventListener(
     "click",
@@ -620,10 +979,11 @@ function setupAnchors(signal: AbortSignal) {
       const target = id ? document.getElementById(id) : null;
       if (!target) return;
       e.preventDefault();
-      // Lenis honours the CSS scroll-padding-top (header height + 16 px), like native anchors.
       if (lenis) lenis.scrollTo(target);
       else target.scrollIntoView({ block: "start" });
-      if (!target.matches("a[href], button, input, select, textarea, [tabindex]")) target.setAttribute("tabindex", "-1");
+      if (!target.matches("a[href], button, input, select, textarea, [tabindex]")) {
+        target.setAttribute("tabindex", "-1");
+      }
       target.focus({ preventScroll: true });
     },
     { capture: true, signal },

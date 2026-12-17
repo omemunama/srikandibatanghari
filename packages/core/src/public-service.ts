@@ -89,13 +89,15 @@ export type SitePresence = { services: boolean; fleet: boolean; gallery: boolean
 export type PageShell = { settings: SettingsView | null; services: ServiceView[]; presence: SitePresence }
 
 export type HomeData = PageShell & {
+  about: AboutView | null
   industries: IndustryView[]
   fleet: FleetView[]
   areas: AreaView[]
   clients: ClientView[]
+  gallery: GalleryView[]
 }
 
-export type AboutPageData = PageShell & { about: AboutView | null; clients: ClientView[] }
+export type AboutPageData = PageShell & { about: AboutView | null; clients: ClientView[]; gallery: GalleryView[] }
 export type ServicePageData = PageShell & { service: ServiceView | null }
 export type FleetPageData = PageShell & { fleet: FleetView[] }
 export type GalleryPageData = PageShell & { gallery: GalleryView[] }
@@ -381,35 +383,45 @@ export function createPublicService(db: Db, opts: PublicServiceOptions = {}) {
   return {
     async getHome(locale: Locale): Promise<HomeData> {
       // One round trip to D1 for the whole page (spec 4.2).
-      const [settingsRows, services, presence, industries, fleet, areas, clients] = await db.batch([
+      const [settingsRows, services, presence, aboutRows, industries, fleet, areas, clients, galleryRows] = await db.batch([
         settingsQuery(),
         servicesQuery(),
         presenceQuery(locale),
+        aboutQuery(),
         industriesQuery(),
         fleetQuery(),
         areasQuery(),
         clientsQuery(),
+        galleryQuery(),
       ])
       return {
         ...toShell(settingsRows, services, presence, locale),
+        about: toAbout(aboutRows[0], locale),
         industries: industries.map((r) => toIndustry(r, locale)),
         fleet: fleet.map((r) => toFleet(r, locale)),
         areas: areas.map(toArea),
         clients: clients.map(toClient),
+        gallery: galleryRows.map((r) => toGallery(r, locale)),
       }
     },
 
     // Inner pages (Task 17): each is one db.batch (one D1 round trip), like getHome.
 
     async getAboutPage(locale: Locale): Promise<AboutPageData> {
-      const [settingsRows, services, presence, about, clients] = await db.batch([
+      const [settingsRows, services, presence, about, clients, galleryRows] = await db.batch([
         settingsQuery(),
         servicesQuery(),
         presenceQuery(locale),
         aboutQuery(),
         clientsQuery(),
+        galleryQuery(),
       ])
-      return { ...toShell(settingsRows, services, presence, locale), about: toAbout(about[0], locale), clients: clients.map(toClient) }
+      return {
+        ...toShell(settingsRows, services, presence, locale),
+        about: toAbout(about[0], locale),
+        clients: clients.map(toClient),
+        gallery: galleryRows.map((r) => toGallery(r, locale)),
+      }
     },
 
     getServicesPage: servicesPage,

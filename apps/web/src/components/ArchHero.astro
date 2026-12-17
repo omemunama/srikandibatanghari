@@ -1,0 +1,132 @@
+---
+import type { Locale } from "@sbi/shared";
+import { localePath } from "../i18n/hreflang";
+import { withPreview } from "../lib/links";
+import { MIRADOR_BRAND_DEFAULTS } from "../lib/mirador";
+import MiradorIcon from "./MiradorIcon.astro";
+
+interface Props {
+  locale: Locale;
+  companyName: string;
+  motto: string;
+  areasLine: string;
+  heroImage: string;
+  whatsapp: string | null;
+  hasServices: boolean;
+}
+
+const { locale, companyName, motto, areasLine, heroImage, whatsapp, hasServices } = Astro.props;
+const preview = Astro.locals.preview === true;
+const servicesHref = withPreview(localePath(locale, "/layanan"), preview);
+
+// Initial desktop 1280x820 arch keyhole path so SSR paints the exact Mirador portal frame.
+const w = 1280;
+const h = 820;
+const r = Math.min(w * 0.33, 470) / 2;
+const ry = r * 1.3;
+const top = h * 0.09;
+const bot = h * 0.7;
+const oy = (top + bot) / 2;
+const i = oy + (top - oy);
+const a = oy + (bot - oy);
+const o = Math.min(i + ry, a);
+const cx = w / 2;
+const left = cx - r;
+const right = cx + r;
+const f = (v: number) => v.toFixed(1);
+const initialArchD = `M${f(-2 * w)} ${f(-2 * h)} H${f(3 * w)} V${f(3 * h)} H${f(-2 * w)} Z M${f(left)} ${f(a)} L${f(left)} ${f(o)} A${f(r)} ${f(ry)} 0 0 1 ${f(right)} ${f(o)} L${f(right)} ${f(a)} Z`;
+---
+<section class="mirador-arch-section relative w-full bg-[var(--ground)]" data-arch-hero>
+  <div class="mirador-arch-stage" data-arch-stage>
+    <div class="mirador-arch-bg absolute inset-0 z-0" data-arch-bg>
+      <img
+        src={heroImage}
+        alt={
+          locale === "id"
+            ? "Armada Dump Truck PT Srikandi Batanghari Indonesia"
+            : "PT Srikandi Batanghari Indonesia Dump Truck Fleet"
+        }
+        loading="eager"
+        decoding="async"
+        class="h-full w-full object-cover object-center"
+      />
+      <div class="mirador-arch-scrim absolute inset-0" aria-hidden="true" />
+    </div>
+
+    <svg
+      viewBox="0 0 1280 820"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      data-arch-svg
+      class="pointer-events-none absolute inset-0 z-[1] block h-full w-full overflow-visible"
+    >
+      <path
+        data-arch-path
+        fill-rule="evenodd"
+        fill="var(--ground)"
+        d={initialArchD}
+      />
+    </svg>
+
+    <div
+      aria-hidden="true"
+      data-arch-word
+      class="mirador-arch-wordmark pointer-events-none absolute z-[3] flex w-max max-w-[92vw] flex-col items-center gap-2.5 text-center sm:gap-3.5"
+    >
+      <span class="font-display text-[clamp(56px,13.5vw,320px)] font-medium uppercase leading-[0.88] tracking-[0.08em] text-[var(--ink)] select-none">
+        {MIRADOR_BRAND_DEFAULTS.shortMark}
+      </span>
+      <span class="font-sans-ui text-[clamp(12px,1.25vw,24px)] font-medium uppercase tracking-[0.26em] text-[var(--ink)]">
+        {companyName}
+      </span>
+    </div>
+
+    <div
+      data-arch-bottom
+      class="absolute inset-x-6 bottom-5 z-[5] flex flex-col items-center text-center sm:inset-x-12 md:bottom-7"
+    >
+      <h1 class="font-display max-w-[22ch] text-[clamp(26px,3.2vw,50px)] font-normal leading-[1.06] tracking-[-0.008em] text-[var(--ink)]">
+        {motto}
+      </h1>
+      <p class="mt-2 max-w-[46ch] text-[clamp(13px,1.25vw,18px)] leading-[1.45] text-[var(--ink-66)]">
+        {areasLine}
+      </p>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
+        {hasServices && (
+          <a
+            href={servicesHref}
+            class="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--ink)] px-5 text-[12px] font-medium uppercase tracking-[0.12em] text-[var(--paper)] transition-all duration-300 ease-[var(--ease-mirador)] hover:bg-[var(--slate)]"
+          >
+            <span>{locale === "id" ? "Lihat layanan" : "Explore services"}</span>
+            <MiradorIcon name="arrow-up-right" class="h-3.5 w-3.5" />
+          </a>
+        )}
+        {whatsapp && (
+          <a
+            href={whatsapp}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--ink-16)] bg-[var(--paper)]/85 px-5 text-[12px] font-medium uppercase tracking-[0.12em] text-[var(--ink)] backdrop-blur-sm transition-all duration-300 ease-[var(--ease-mirador)] hover:border-[var(--ink)] hover:bg-[var(--ink)] hover:text-[var(--paper)]"
+          >
+            {locale === "id" ? "Hubungi via WhatsApp" : "Chat on WhatsApp"}
+          </a>
+        )}
+      </div>
+    </div>
+
+    <div
+      data-arch-hint
+      class="mirador-arch-hint pointer-events-none absolute bottom-9 z-[5] hidden items-center gap-3 font-sans-ui text-[11px] font-medium uppercase tracking-[0.19em] text-[var(--ink-66)] lg:flex"
+    >
+      <span class="relative block h-px w-11 overflow-hidden bg-[var(--ink-16)]">
+        <span class="mirador-gate-line absolute inset-0 bg-[var(--ink)]" />
+      </span>
+      <span>{locale === "id" ? "Gulir untuk masuk" : "Walk through"}</span>
+    </div>
+
+    <span
+      aria-hidden="true"
+      class="mirador-grain pointer-events-none absolute inset-0 z-[6] opacity-25 mix-blend-overlay"
+    />
+  </div>
+</section>

@@ -3,98 +3,218 @@ import type { Locale } from "@sbi/shared";
 import { localePath } from "../i18n/hreflang";
 import { t } from "../i18n/ui";
 import { withPreview } from "../lib/links";
+import { MIRADOR_BRAND_DEFAULTS } from "../lib/mirador";
 import { visibleNavItems, type NavPresence } from "../lib/nav";
-import Icon from "./Icon.astro";
-import LanguageSwitcher from "./LanguageSwitcher.astro";
+import MiradorIcon from "./MiradorIcon.astro";
 
-/**
- * Header (direction.md 3.1): logo, main navigation (from 1024 px), language switch (always), the
- * WhatsApp button (from 1180 px; between 1024 and 1179 px the hero, closing band and footer carry
- * it) and, below 1024 px, the menu control that opens a full-screen panel.
- *
- * Without JS the menu control is a plain link to the footer navigation, and the header is
- * absolute (scrolls away). scripts/animations.ts turns it into a dialog-like panel with focus
- * trap, Esc and inert background, and makes the header fixed with the scroll states (A8, A9).
- */
 interface Props {
   locale: Locale;
   path: string;
+  companyName?: string | null;
+  phoneDisplay?: string | null;
+  email?: string | null;
   whatsapp: string | null;
   mailto: string | null;
-  /** Where the language switch points (defaults to `path`); error pages send it to the home page. */
   langPath?: string;
-  /** Pages with content (lib/nav.ts); omitted on error pages, which list every page. */
   presence?: NavPresence;
 }
 
-const { locale, path, whatsapp, mailto, langPath = path, presence } = Astro.props;
+const {
+  locale,
+  path,
+  companyName,
+  phoneDisplay,
+  email,
+  whatsapp,
+  mailto,
+  langPath = path,
+  presence,
+} = Astro.props;
+
 const preview = Astro.locals.preview === true;
 const href = (p: string) => withPreview(localePath(locale, p), preview);
 const items = visibleNavItems(presence);
 const isCurrent = (p: string) => (p === "/" ? path === "/" : path === p || path.startsWith(`${p}/`));
+const brandFullName = companyName?.trim() || MIRADOR_BRAND_DEFAULTS.name;
+const waDisplay = phoneDisplay?.trim() || MIRADOR_BRAND_DEFAULTS.phoneDisplay;
+const emailText = email?.trim() || (mailto ? mailto.slice("mailto:".length) : MIRADOR_BRAND_DEFAULTS.email);
 ---
-<header class="kop" data-kop>
-  <div class="kontainer kop__dalam">
-    <a class="logo" href={href("/")} aria-label={t(locale, "logo.home")}>
-      <span class="logo__gambar" aria-hidden="true"></span>
+<header class="pointer-events-none fixed inset-x-0 top-0 z-40 mix-blend-difference" data-kop>
+  <div class="flex h-[74px] w-full items-center justify-between gap-4 px-[clamp(20px,3vw,44px)] text-[#f0eade]">
+    <a
+      href={href("/")}
+      aria-label={t(locale, "logo.home")}
+      class="pointer-events-auto flex items-center gap-3 transition-opacity hover:opacity-75"
+    >
+      <span class="font-sans-ui text-[12px] font-medium uppercase tracking-[0.22em]">
+        {MIRADOR_BRAND_DEFAULTS.shortMark}
+      </span>
     </a>
-    <nav class="kop__nav" aria-label={t(locale, "nav.label")}>
-      <ul>
-        {items.map((item) => (
-          <li>
-            <a href={href(item.path)} aria-current={isCurrent(item.path) ? "page" : undefined}>
+
+    <div class="pointer-events-auto flex items-center gap-5 sm:gap-6">
+      <nav
+        aria-label={locale === "id" ? "Navigasi utama" : "Primary navigation"}
+        class="hidden items-center gap-5 md:flex"
+      >
+        {items.map((item) => {
+          const active = isCurrent(item.path);
+          return (
+            <a
+              href={href(item.path)}
+              aria-current={active ? "page" : undefined}
+              class:list={[
+                "relative py-1 font-sans-ui text-[11px] uppercase tracking-[0.16em] transition-opacity duration-200",
+                active ? "opacity-100" : "opacity-65 hover:opacity-100",
+              ]}
+            >
               {t(locale, item.key)}
+              {active && <span class="absolute inset-x-0 -bottom-0.5 h-px bg-current" aria-hidden="true" />}
             </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
-    <div class="kop__aksi">
-      <LanguageSwitcher locale={locale} path={langPath} />
-      {whatsapp && (
-        <a class="tombol tombol--putih kop__wa" href={whatsapp} rel="noopener noreferrer" target="_blank">
-          <Icon name="chat" />
-          {t(locale, "cta.whatsapp")}
+          );
+        })}
+      </nav>
+
+      <span class="hidden h-3 w-px bg-current opacity-25 md:block" aria-hidden="true" />
+
+      <div
+        class="flex items-center gap-2 font-sans-ui text-[11px] font-medium tracking-[0.16em]"
+        role="group"
+        aria-label={t(locale, "lang.label")}
+      >
+        <a
+          href={withPreview(localePath("id", langPath), preview)}
+          lang="id"
+          hreflang="id"
+          aria-current={locale === "id" ? "true" : undefined}
+          class:list={[
+            "transition-opacity",
+            locale === "id" ? "opacity-100 underline underline-offset-4" : "opacity-50 hover:opacity-90",
+          ]}
+        >
+          ID
         </a>
-      )}
-      <a class="kop__menu" href="#navigasi-kaki" aria-controls="menu-panel" data-menu-buka>
-        <Icon name="menu" />
+        <span class="opacity-35" aria-hidden="true">/</span>
+        <a
+          href={withPreview(localePath("en", langPath), preview)}
+          lang="en"
+          hreflang="en"
+          aria-current={locale === "en" ? "true" : undefined}
+          class:list={[
+            "transition-opacity",
+            locale === "en" ? "opacity-100 underline underline-offset-4" : "opacity-50 hover:opacity-90",
+          ]}
+        >
+          EN
+        </a>
+      </div>
+
+      <a
+        href="#navigasi-kaki"
+        aria-controls="menu-panel"
+        aria-label={locale === "id" ? "Buka menu" : "Open menu"}
+        data-menu-buka
+        class="inline-flex cursor-pointer items-center gap-1.5 font-sans-ui text-[11px] font-medium uppercase tracking-[0.18em] opacity-90 transition-opacity hover:opacity-100"
+      >
+        <MiradorIcon name="menu" class="h-3.5 w-3.5 md:hidden" />
         <span>{t(locale, "nav.menu")}</span>
       </a>
     </div>
   </div>
 </header>
 
-<div class="menu-panel" id="menu-panel" role="dialog" aria-modal="true" aria-label={t(locale, "nav.label")} hidden data-menu-panel>
-  <button type="button" class="kop__menu menu-panel__tutup" data-menu-tutup>
-    <Icon name="close" />
-    <span class="sr-only">{t(locale, "nav.close")}</span>
-  </button>
-  <nav aria-label={t(locale, "nav.label")}>
-    <ul>
-      {items.map((item) => (
-        <li data-menu-tautan>
-          <a href={href(item.path)} aria-current={isCurrent(item.path) ? "page" : undefined}>
+<div
+  id="menu-panel"
+  role="dialog"
+  aria-modal="true"
+  aria-label={locale === "id" ? "Menu navigasi" : "Navigation menu"}
+  hidden
+  data-menu-panel
+  class="mirador-menu-drawer fixed inset-0 z-50 flex flex-col justify-between bg-[var(--dark)] py-6 text-[var(--light)]"
+>
+  <span
+    aria-hidden="true"
+    class="mirador-grain pointer-events-none absolute inset-0 opacity-20 mix-blend-overlay"
+  />
+
+  <div class="relative z-10 flex w-full items-center justify-between px-[clamp(20px,3vw,44px)]">
+    <span class="font-sans-ui text-[12px] font-medium uppercase tracking-[0.22em]">
+      {brandFullName}
+    </span>
+    <button
+      type="button"
+      data-menu-tutup
+      class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-[var(--light-17)] px-5 text-[11px] uppercase tracking-[0.16em] text-[var(--light)] transition-colors hover:bg-[var(--light)] hover:text-[var(--ink)]"
+    >
+      <MiradorIcon name="x" class="h-3.5 w-3.5" />
+      <span>{locale === "id" ? "Tutup" : "Close"}</span>
+    </button>
+  </div>
+
+  <nav class="relative z-10 my-auto flex w-full flex-col gap-2 px-[clamp(20px,3vw,44px)]" aria-label={t(locale, "nav.label")}>
+    {items.map((item, idx) => (
+      <div data-menu-tautan>
+        <a
+          href={href(item.path)}
+          aria-current={isCurrent(item.path) ? "page" : undefined}
+          class="group flex items-baseline justify-between border-b border-[var(--light-17)] py-3.5"
+        >
+          <span class="font-display text-[clamp(32px,5vw,56px)] leading-none text-[var(--light)] transition-transform duration-300 group-hover:translate-x-3">
             {t(locale, item.key)}
-          </a>
-        </li>
-      ))}
-    </ul>
+          </span>
+          <span class="mirador-kicker text-[var(--mist)]">
+            {String(idx + 1).padStart(2, "0")}
+          </span>
+        </a>
+      </div>
+    ))}
   </nav>
-  {(whatsapp || mailto) && (
-    <div class="menu-panel__aksi" data-menu-tautan>
+
+  <div class="relative z-10 flex w-full flex-wrap items-center justify-between gap-4 border-t border-[var(--light-17)] px-[clamp(20px,3vw,44px)] pt-5 text-[13px] text-[var(--light-72)]">
+    <div class="flex flex-wrap items-center gap-6">
       {whatsapp && (
-        <a class="tombol tombol--kuning" href={whatsapp} rel="noopener noreferrer" target="_blank">
-          <Icon name="chat" />
-          {t(locale, "cta.whatsapp")}
+        <a
+          href={whatsapp}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 hover:text-[var(--light)]"
+        >
+          <span>WhatsApp: {waDisplay}</span>
+          <MiradorIcon name="arrow-up-right" class="h-3.5 w-3.5" />
         </a>
       )}
       {mailto && (
-        <a class="tombol tombol--garis" href={mailto}>
-          <Icon name="mail" />
-          {t(locale, "cta.email")}
+        <a href={mailto} class="hover:text-[var(--light)]">
+          {emailText}
         </a>
       )}
     </div>
-  )}
+    <div class="flex items-center gap-2">
+      <a
+        href={withPreview(localePath("id", langPath), preview)}
+        lang="id"
+        hreflang="id"
+        class:list={[
+          "rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.14em]",
+          locale === "id"
+            ? "bg-[var(--light)] text-[var(--ink)]"
+            : "border border-[var(--light-17)] text-[var(--light)]",
+        ]}
+      >
+        ID
+      </a>
+      <a
+        href={withPreview(localePath("en", langPath), preview)}
+        lang="en"
+        hreflang="en"
+        class:list={[
+          "rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.14em]",
+          locale === "en"
+            ? "bg-[var(--light)] text-[var(--ink)]"
+            : "border border-[var(--light-17)] text-[var(--light)]",
+        ]}
+      >
+        EN
+      </a>
+    </div>
+  </div>
 </div>

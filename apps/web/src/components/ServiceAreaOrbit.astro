@@ -1,0 +1,101 @@
+---
+import type { AreaView } from "@sbi/core";
+import type { Locale } from "@sbi/shared";
+import { t, type UiKey } from "../i18n/ui";
+import { MIRADOR_BRAND_DEFAULTS } from "../lib/mirador";
+
+interface Props {
+  locale: Locale;
+  areas: AreaView[];
+}
+
+const { locale, areas } = Astro.props;
+
+const kindKey: Record<AreaView["kind"], UiKey> = {
+  city: "area.city",
+  port: "area.port",
+  island: "area.island",
+};
+
+const NODE_ANGLES = [-2.25, -0.78, 0.72, 2.38];
+const boxW = 1200;
+const boxH = 520;
+const cx = boxW / 2;
+const cy = boxH / 2;
+const rx = Math.min(boxW * 0.35, 390);
+const ry = boxH * 0.35;
+
+const nodes = areas.map((area, i) => {
+  const angle = NODE_ANGLES[i % NODE_ANGLES.length]!;
+  const x = cx + Math.cos(angle) * rx;
+  const y = cy + Math.sin(angle) * ry;
+  return {
+    name: area.name,
+    typeLabel: t(locale, kindKey[area.kind] ?? "area.city"),
+    x: x.toFixed(1),
+    y: y.toFixed(1),
+  };
+});
+---
+{nodes.length > 0 && (
+  <div class="mirador-reveal w-full" data-reveal>
+    <div
+      class="mirador-orbit-wrap relative w-full overflow-visible"
+      data-orbit
+    >
+      <svg
+        width={boxW}
+        height={boxH}
+        viewBox={`0 0 ${boxW} ${boxH}`}
+        aria-hidden="true"
+        data-orbit-svg
+        class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+      >
+        <circle
+          cx={cx}
+          cy={cy}
+          r={(Math.min(rx, ry) * 0.68).toFixed(1)}
+          data-orbit-ring
+          class="mirador-orbit-ring"
+        />
+        {nodes.map((node, idx) => (
+          <line
+            data-orbit-line={String(idx)}
+            x1={cx}
+            y1={cy}
+            x2={node.x}
+            y2={node.y}
+            class="mirador-orbit-line"
+          />
+        ))}
+      </svg>
+
+      <div
+        data-orbit-center
+        class="mirador-orbit-center pointer-events-none absolute z-10 flex flex-col items-center justify-center rounded-full border border-[var(--light-17)] bg-[var(--dark)] text-center"
+      >
+        <span class="font-display text-[28px] font-medium tracking-[0.06em] text-[var(--light)] sm:text-[34px]">
+          {MIRADOR_BRAND_DEFAULTS.monogram}
+        </span>
+      </div>
+
+      {nodes.map((node, idx) => (
+        <button
+          type="button"
+          data-orbit-node
+          data-orbit-idx={String(idx)}
+          class="mirador-orbit-node group absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-md text-center focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--mist)]"
+        >
+          <div class="px-3 py-1.5 transition-opacity duration-300">
+            <div class="mirador-orbit-node-title font-display text-[28px] leading-none sm:text-[36px]">
+              {node.name}
+            </div>
+            <div class="mirador-kicker mt-1.5 text-[10px] text-[var(--light-58)]">
+              {node.typeLabel}
+            </div>
+          </div>
+        </button>
+      ))}
+    </div>
+  </div>
+)}
