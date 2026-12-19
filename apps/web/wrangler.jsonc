@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "srikandibatanghari",
+  // Akun Cloudflare srikandibatangharidev. ID akun bukan rahasia; token API ada di apps/web/.env (tidak di-commit).
+  "account_id": "20c530de85942ec599d924b25ebbc0c2",
   "main": "./src/worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],

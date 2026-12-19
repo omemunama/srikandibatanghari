@@ -6,8 +6,11 @@ dist
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
+.env
+.env.*
 .astro
 apps/web/public/admin
+.claude
 
 .local-assets
 
