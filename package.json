@@ -9,6 +9,8 @@
     "test": "vitest run",
     "build": "pnpm --filter @sbi/admin build && pnpm --filter @sbi/web build",
     "dev": "pnpm --filter @sbi/web dev",
+    "deploy": "pnpm build && pnpm --filter @sbi/web exec wrangler deploy --config dist/server/wrangler.json",
+    "deploy:dry": "pnpm build && pnpm --filter @sbi/web exec wrangler deploy --config dist/server/wrangler.json --dry-run",
     "preview:local": "bash scripts/preview-local.sh"
   },
   "devDependencies": {
