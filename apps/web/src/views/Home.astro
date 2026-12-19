@@ -1,87 +1,500 @@
 ---
 import { env } from "cloudflare:workers";
 import type { HomeData } from "@sbi/core";
-import { mediaUrl, type FleetCategory, type Locale } from "@sbi/shared";
-import AreasSection from "../components/AreasSection.astro";
-import ClientsSection from "../components/ClientsSection.astro";
-import CtaSection from "../components/CtaSection.astro";
-import FleetSection from "../components/FleetSection.astro";
+import { mediaUrl, type Locale } from "@sbi/shared";
+import ArchHero from "../components/ArchHero.astro";
+import ClientsMarquee from "../components/ClientsMarquee.astro";
+import EnquiryBanner from "../components/EnquiryBanner.astro";
 import Footer from "../components/Footer.astro";
-import Hero, { type HeroPhoto } from "../components/Hero.astro";
-import IndustriesSection from "../components/IndustriesSection.astro";
+import GallerySection from "../components/GallerySection.astro";
+import MiradorIcon from "../components/MiradorIcon.astro";
 import Nav from "../components/Nav.astro";
-import ServicesSection from "../components/ServicesSection.astro";
+import ServiceAreaOrbit from "../components/ServiceAreaOrbit.astro";
+import SteppedShowcase, { type SteppedSectorItem } from "../components/SteppedShowcase.astro";
 import { localePath } from "../i18n/hreflang";
-import { withPreview } from "../lib/links";
-import { hasContent } from "../lib/visibility";
+import { t } from "../i18n/ui";
 import Base from "../layouts/Base.astro";
 import { appOrigin } from "../lib/app-origin";
-import { contactLinks } from "../lib/contact-links";
+import { contactLinks, displayWhatsApp, whatsappLink } from "../lib/contact-links";
+import { withPreview } from "../lib/links";
+import {
+  DEFAULT_MEDIA_URLS,
+  MIRADOR_BRAND_DEFAULTS,
+  aboutIntroHeading,
+  extractParagraphs,
+  fleetDisplaySpecs,
+  fleetPhotoSrc,
+  heroPhotoSrc,
+  industryPhoto,
+  orderServices,
+  pickGalleryPhotoByHint,
+  serviceDescription,
+  serviceHighlights,
+  servicePhotoSrc,
+} from "../lib/mirador";
 import { navPresence } from "../lib/nav";
 import { organizationJsonLd } from "../lib/seo";
+import { hasContent } from "../lib/visibility";
 
 interface Props {
   locale: Locale;
-  /** From `Astro.locals.service.getHome(locale)` in the page (src/middleware.ts builds the
-   *  service: published only, drafts only for ?preview=1 plus a valid admin session). */
   home: HomeData;
 }
 
 const { locale, home } = Astro.props;
-const settings = home.settings;
-const companyName = settings?.companyName?.trim() || "PT Srikandi Batanghari Indonesia";
-const tagline = settings?.tagline?.trim();
-const links = contactLinks({ whatsapp: settings?.whatsapp ?? null, email: settings?.email ?? null }, locale);
+const preview = Astro.locals.preview === true;
+const href = (p: string) => withPreview(localePath(locale, p), preview);
 
-const serviceByCategory: Partial<Record<FleetCategory, string>> = {
-  dump_truck: "sewa-truk-dan-armada-angkutan",
-  barge: "sewa-tongkang-dan-transportasi-sungai",
-};
-const photos: HeroPhoto[] = home.fleet
-  .flatMap((item) => {
-    if (!item.photo?.key || !item.name?.trim()) return [];
-    const slug = serviceByCategory[item.category];
-    const href = slug && home.services.some((service) => service.slug === slug && hasContent(service.title))
-      ? withPreview(localePath(locale, `/layanan/${slug}`), Astro.locals.preview === true)
-      : undefined;
-    return [{ media: item.photo, name: item.name, href }];
-  })
-  .slice(0, 2);
-const path = "/";
+const settings = home.settings;
+const companyName = settings?.companyName?.trim() || MIRADOR_BRAND_DEFAULTS.name;
+const motto = settings?.tagline?.trim() || MIRADOR_BRAND_DEFAULTS.motto[locale];
+const links = contactLinks({ whatsapp: settings?.whatsapp ?? null, email: settings?.email ?? null }, locale);
+const waDiscuss =
+  whatsappLink(
+    settings?.whatsapp ?? null,
+    locale === "id"
+      ? "Halo PT Srikandi Batanghari Indonesia, saya ingin berdiskusi mengenai kebutuhan angkutan kami."
+      : "Hello PT Srikandi Batanghari Indonesia, I would like to discuss our haulage needs.",
+  ) ?? links.whatsapp;
+
 const presence = navPresence(home, links);
-// Organization structured data (Settings only; nothing invented). The logo is the Settings logo,
-// else the brand logo shipped with the site.
+const areaNames = home.areas.filter((a) => hasContent(a.name)).map((a) => a.name);
+const areasSummary = areaNames.length > 0 ? areaNames.join(" · ") : MIRADOR_BRAND_DEFAULTS.subMotto;
+const heroAreasLine =
+  locale === "id"
+    ? `Melayani ${areaNames.length > 0 ? `${areaNames.slice(0, -1).join(", ")}, dan ${areaNames[areaNames.length - 1]}` : "Kalimantan, Jambi, Palembang, dan Pekanbaru"}.`
+    : `Serving ${areaNames.length > 0 ? `${areaNames.slice(0, -1).join(", ")}, and ${areaNames[areaNames.length - 1]}` : "Kalimantan, Jambi, Palembang, and Pekanbaru"}.`;
+
+const services = orderServices(home.services.filter((s) => hasContent(s.title)));
+const fleetItems = home.fleet.filter((f) => hasContent(f.name));
+const industries = home.industries.filter((i) => hasContent(i.name));
+
+const steppedItems: SteppedSectorItem[] = industries.map((ind, idx) => ({
+  code: String(idx + 1).padStart(2, "0"),
+  title: ind.name?.trim() || "",
+  caption: ind.description?.trim() || "",
+  image: industryPhoto(ind, idx, home.gallery, services, fleetItems, env),
+}));
+
+const aboutParagraphs = extractParagraphs(home.about?.bodyHtml);
+const introParagraph =
+  aboutParagraphs[0] ||
+  (locale === "id"
+    ? "PT Srikandi Batanghari Indonesia adalah perusahaan jasa transportasi dan logistik yang melayani kebutuhan angkutan bagi industri pertambangan, perkebunan, serta perdagangan dan distribusi komoditas."
+    : "PT Srikandi Batanghari Indonesia is a transportation and logistics company serving the haulage needs of the mining, plantation, and commodity trading and distribution industries.");
+
+const triptychLeft = pickGalleryPhotoByHint(
+  home.gallery,
+  /ekskavator memuat|loading a dump/i,
+  env,
+  DEFAULT_MEDIA_URLS.excavatorLoading,
+);
+const triptychMid = pickGalleryPhotoByHint(
+  home.gallery,
+  /dimuat|being loaded/i,
+  env,
+  DEFAULT_MEDIA_URLS.dumpTruckLoading,
+);
+const bargeUnit = fleetItems.find((f) => f.category === "barge");
+const triptychRightSrc = bargeUnit?.photo?.key
+  ? mediaUrl(bargeUnit.photo.key, env)
+  : DEFAULT_MEDIA_URLS.bargeFleet;
+
 const origin = appOrigin();
 const jsonLd = organizationJsonLd(settings, origin, {
   logoUrl: settings?.logo?.key ? mediaUrl(settings.logo.key, env) : `${origin}/brand/logo.png`,
-  areas: home.areas.map((a) => a.name),
+  areas: areaNames,
 });
+const waDisplay = displayWhatsApp(settings?.whatsapp ?? null);
 ---
 <Base
   locale={locale}
   title={settings?.seoTitle?.trim() || companyName}
-  path={path}
+  path="/"
   settings={settings}
   jsonLd={jsonLd}
 >
-  <Nav locale={locale} path={path} whatsapp={links.whatsapp} mailto={links.mailto} presence={presence} />
-  <main id="isi" tabindex="-1">
-    <Hero
+  <Nav
+    locale={locale}
+    path="/"
+    companyName={companyName}
+    phoneDisplay={waDisplay}
+    email={settings?.email}
+    whatsapp={links.whatsapp}
+    mailto={links.mailto}
+    presence={presence}
+  />
+
+  <main id="isi" tabindex="-1" class="flex-1" data-page-frame>
+    <!-- 1. Scroll-driven Arch Portal Hero -->
+    <ArchHero
       locale={locale}
-      title={tagline || companyName}
-      areas={home.areas.map((a) => a.name)}
-      whatsapp={links.whatsapp}
-      mailto={links.mailto}
       companyName={companyName}
-      hasServices={home.services.some((service) => hasContent(service.title))}
-      photos={photos}
+      motto={motto}
+      areasLine={heroAreasLine}
+      heroImage={heroPhotoSrc(fleetItems, env)}
+      whatsapp={links.whatsapp}
+      hasServices={services.length > 0}
     />
-    <ServicesSection locale={locale} services={home.services} />
-    <IndustriesSection locale={locale} industries={home.industries} />
-    <FleetSection locale={locale} fleet={home.fleet} whatsapp={settings?.whatsapp ?? null} />
-    <AreasSection locale={locale} areas={home.areas} />
-    <ClientsSection locale={locale} clients={home.clients} />
-    <CtaSection locale={locale} whatsapp={links.whatsapp} mailto={links.mailto} />
+
+    <!-- 2. Editorial Introduction + Full-Bleed 3-Panel Triptych -->
+    <section class="bg-[var(--ground)] pt-[clamp(88px,10vw,150px)] pb-0">
+      <div class="mirador-wrap pb-[clamp(48px,5vw,64px)]">
+        <div class="mirador-reveal grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end" data-reveal>
+          <div class="lg:col-span-7">
+            <p class="mirador-kicker text-[var(--terracotta)]">
+              {t(locale, "page.about")}
+            </p>
+            <h2 class="font-display mt-3 max-w-[18ch] text-[clamp(36px,4.4vw,62px)] font-normal leading-[1.03] tracking-[-0.015em] text-[var(--ink)]">
+              {aboutIntroHeading(home.about, locale)}
+            </h2>
+          </div>
+          <div class="lg:col-span-5">
+            <p class="text-[16px] leading-[1.65] text-[var(--ink-74)]">
+              {introParagraph}
+            </p>
+            {presence.about && (
+              <a
+                href={href("/tentang")}
+                class="mt-5 inline-flex items-center gap-2 border-b border-[var(--ink)] pb-1 text-[12px] font-medium uppercase tracking-[0.15em] text-[var(--ink)] transition-colors hover:border-[var(--terracotta)] hover:text-[var(--terracotta)]"
+              >
+                <span>{locale === "id" ? "Profil & visi perusahaan" : "Company profile & vision"}</span>
+                <MiradorIcon name="arrow-up-right" class="h-3.5 w-3.5" />
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div class="mirador-reveal mirador-reveal--media mirador-reveal--delay-1 w-full" data-reveal>
+        <div class="relative grid h-[52vh] min-h-[340px] max-h-[540px] w-full grid-cols-1 overflow-hidden bg-[var(--dark)] md:grid-cols-3">
+          <div class="relative h-full overflow-hidden">
+            <img
+              src={triptychLeft.src}
+              alt={
+                triptychLeft.alt ||
+                (locale === "id"
+                  ? "Ekskavator memuat dump truck di lokasi tambang"
+                  : "Excavator loading a dump truck at the mine site")
+              }
+              loading="lazy"
+              decoding="async"
+              class="mirador-photo-grade h-full w-full object-cover object-center"
+            />
+          </div>
+          <div class="relative hidden h-full overflow-hidden md:block">
+            <img
+              src={triptychMid.src}
+              alt={
+                triptychMid.alt ||
+                (locale === "id"
+                  ? "Dump truck LGMG MT50 sedang dimuat"
+                  : "LGMG MT50 dump truck being loaded")
+              }
+              loading="lazy"
+              decoding="async"
+              class="mirador-photo-grade h-full w-full object-cover object-center"
+            />
+          </div>
+          <div class="relative hidden h-full overflow-hidden md:block">
+            <img
+              src={triptychRightSrc}
+              alt={
+                locale === "id"
+                  ? "Armada tongkang PT Srikandi Batanghari Indonesia"
+                  : "PT Srikandi Batanghari Indonesia barge fleet"
+              }
+              loading="lazy"
+              decoding="async"
+              class="mirador-photo-grade h-full w-full object-cover object-center"
+            />
+          </div>
+          <span
+            aria-hidden="true"
+            class="mirador-grain pointer-events-none absolute inset-0 opacity-25 mix-blend-overlay"
+          />
+          <div
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-b from-transparent to-[var(--dark)]/45"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Sticky Scroll-Stepped Sectors Showcase -->
+    <SteppedShowcase locale={locale} items={steppedItems} />
+
+    <!-- 4. Services Section (Sand #e7e5da + Paper #f8f7f1 architectural cards) -->
+    {services.length > 0 && (
+      <section class="bg-[var(--sand)] py-[clamp(88px,10vw,150px)]">
+        <div class="mirador-wrap">
+          <div class="mirador-reveal flex flex-col justify-between gap-6 md:flex-row md:items-end" data-reveal>
+            <div>
+              <p class="mirador-kicker text-[var(--slate)]">
+                {t(locale, "home.services")}
+              </p>
+              <h2 class="font-display mt-3 max-w-[18ch] text-[clamp(34px,4.2vw,58px)] font-normal leading-[1.04] tracking-[-0.015em] text-[var(--ink)]">
+                {locale === "id"
+                  ? "Solusi angkutan darat dan sungai terpadu"
+                  : "Integrated land and river haulage solutions"}
+              </h2>
+            </div>
+            <p class="max-w-[38ch] text-[15px] leading-[1.6] text-[var(--ink-66)]">
+              {t(locale, "home.services.intro")}
+            </p>
+          </div>
+
+          <div class="mirador-hairline mt-10" data-reveal data-reveal-once />
+
+          <div class="mt-12 grid grid-cols-1 gap-8 md:grid-cols-3">
+            {services.map((srv, idx) => {
+              const code = String(idx + 1).padStart(2, "0");
+              const points = serviceHighlights(srv, locale);
+              return (
+                <div
+                  class:list={[
+                    "mirador-reveal",
+                    idx === 1 && "mirador-reveal--delay-1",
+                    idx === 2 && "mirador-reveal--delay-2",
+                  ]}
+                  data-reveal
+                >
+                  <a
+                    href={href(`/layanan/${srv.slug}`)}
+                    class="mirador-gallery-card group flex h-full flex-col overflow-hidden rounded-[4px] bg-[var(--paper)]"
+                  >
+                    <div class="relative aspect-[4/3] w-full overflow-hidden bg-[var(--sand-alt)]">
+                      <img
+                        src={servicePhotoSrc(srv, env)}
+                        alt={srv.photoAlt?.trim() || srv.title || ""}
+                        loading="lazy"
+                        decoding="async"
+                        class="mirador-photo-grade h-full w-full object-cover transition-transform duration-700 ease-[var(--ease-mirador)] group-hover:scale-[1.07]"
+                      />
+                      <span class="absolute left-4 top-4 rounded-full bg-[#f8f7f1]/90 px-3 py-1 font-sans-ui text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--ink)] backdrop-blur-sm">
+                        {code}
+                      </span>
+                    </div>
+                    <div class="flex flex-1 flex-col justify-between p-5 sm:p-8">
+                      <div>
+                        <h3 class="font-display text-[28px] leading-[1.12] text-[var(--ink)]">
+                          {srv.title}
+                        </h3>
+                        <p class="mt-3 text-[14px] leading-[1.6] text-[var(--ink-74)]">
+                          {serviceDescription(srv, locale)}
+                        </p>
+                        {points.length > 0 && (
+                          <ul class="mt-5 space-y-2 border-t border-[var(--ink-09)] pt-4 text-[13px] text-[var(--ink-66)]">
+                            {points.map((point) => (
+                              <li class="flex items-start gap-2.5">
+                                <span class="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-[var(--terracotta)]" aria-hidden="true" />
+                                <span>{point}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      <div class="mt-6 flex items-center justify-between border-t border-[var(--ink-09)] pt-4 text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--ink)]">
+                        <span>{t(locale, "home.services.more")}</span>
+                        <MiradorIcon
+                          name="arrow-up-right"
+                          class="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                        />
+                      </div>
+                    </div>
+                  </a>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+    )}
+
+    <!-- 5. Fleet Showcase -->
+    {fleetItems.length > 0 && (
+      <section class="bg-[var(--ground)] py-[clamp(88px,10vw,150px)]">
+        <div class="mirador-wrap">
+          <div class="mirador-reveal flex flex-col justify-between gap-6 md:flex-row md:items-end" data-reveal>
+            <div>
+              <p class="mirador-kicker text-[var(--terracotta)]">
+                {t(locale, "home.fleet")}
+              </p>
+              <h2 class="font-display mt-3 text-[clamp(34px,4.2vw,58px)] font-normal leading-[1.04] tracking-[-0.015em] text-[var(--ink)]">
+                {locale === "id"
+                  ? "Unit terawat dan siap operasi"
+                  : "Well-maintained fleet ready to operate"}
+              </h2>
+            </div>
+            {presence.fleet && (
+              <a
+                href={href("/armada")}
+                class="inline-flex h-10 w-fit items-center gap-2 rounded-full border border-[var(--ink-16)] px-5 text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--ink)] transition-colors duration-300 hover:bg-[var(--ink)] hover:text-[var(--paper)]"
+              >
+                <span>{t(locale, "home.fleet.all")}</span>
+                <MiradorIcon name="arrow-up-right" class="h-3.5 w-3.5" />
+              </a>
+            )}
+          </div>
+
+          <div class="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-2">
+            {fleetItems.map((unit, idx) => {
+              const specs = fleetDisplaySpecs(unit, locale);
+              const catLabel = t(locale, `fleet.${unit.category}` as Parameters<typeof t>[1]);
+              const unitCountLabel =
+                unit.quantity === 1 ? t(locale, "home.fleet.unit.one") : t(locale, "home.fleet.unit");
+              const askWa = whatsappLink(
+                settings?.whatsapp ?? null,
+                locale === "id"
+                  ? `Halo PT Srikandi Batanghari Indonesia, saya ingin menanyakan ketersediaan ${unit.name}.`
+                  : `Hello PT Srikandi Batanghari Indonesia, I would like to ask about ${unit.name} availability.`,
+              );
+              return (
+                <div
+                  class:list={["mirador-reveal", idx % 2 === 1 && "mirador-reveal--delay-1"]}
+                  data-reveal
+                >
+                  <article class="mirador-gallery-card group flex h-full flex-col overflow-hidden rounded-[4px] bg-[var(--paper)]">
+                    <div class="relative aspect-[16/9.5] w-full overflow-hidden bg-[var(--sand)]">
+                      <img
+                        src={fleetPhotoSrc(unit, env)}
+                        alt={`${catLabel}: ${unit.name}`}
+                        loading="lazy"
+                        decoding="async"
+                        class="mirador-photo-grade h-full w-full object-cover transition-transform duration-700 ease-[var(--ease-mirador)] group-hover:scale-[1.05]"
+                      />
+                    </div>
+                    <div class="flex flex-1 flex-col justify-between p-5 sm:p-9">
+                      <div>
+                        <div class="flex flex-wrap items-baseline justify-between gap-3 sm:gap-4">
+                          <div>
+                            <span class="mirador-kicker text-[var(--slate)]">
+                              {catLabel}
+                            </span>
+                            <h3 class="font-display mt-1.5 text-[28px] leading-[1.1] text-[var(--ink)] sm:text-[36px]">
+                              {unit.name}
+                            </h3>
+                          </div>
+                          {unit.quantity !== null && (
+                            <div class="shrink-0 text-right">
+                              <span class="font-display text-[34px] leading-none text-[var(--ink)] sm:text-[40px]">
+                                {unit.quantity}
+                              </span>
+                              <span class="ml-1.5 text-[12px] uppercase tracking-[0.12em] text-[var(--ink-66)] sm:text-[13px]">
+                                {unitCountLabel}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        {specs.length > 0 && (
+                          <div class="mt-6 border-t border-[var(--ink-09)]">
+                            {specs.map((spec) => (
+                              <div class="flex items-center justify-between gap-4 border-b border-[var(--ink-09)] py-3 text-[14px]">
+                                <span class="text-[var(--ink-66)]">{spec.label}</span>
+                                <span class="text-right font-medium text-[var(--ink)]">{spec.value}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {askWa && (
+                        <a
+                          href={askWa}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="mt-7 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--ink)] px-6 text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--paper)] transition-colors duration-300 hover:bg-[var(--slate)]"
+                        >
+                          <span>{t(locale, "home.fleet.ask")}</span>
+                          <MiradorIcon name="arrow-up-right" class="h-4 w-4" />
+                        </a>
+                      )}
+                    </div>
+                  </article>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+    )}
+
+    <!-- 6. Interactive Service Area Constellation (Full-bleed dark #191e1c) -->
+    {home.areas.length > 0 && (
+      <section class="relative bg-[var(--dark)] py-[clamp(88px,10vw,150px)] text-[var(--light)]">
+        <span
+          aria-hidden="true"
+          class="mirador-grain pointer-events-none absolute inset-0 opacity-[0.18] mix-blend-overlay"
+        />
+        <div class="mirador-wrap relative z-10">
+          <div class="mirador-reveal mb-10 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-end" data-reveal>
+            <div class="lg:col-span-6">
+              <p class="mirador-kicker text-[var(--mist)]">
+                {t(locale, "home.areas")}
+              </p>
+              <h2 class="font-display mt-3 text-[clamp(34px,4.2vw,58px)] font-normal leading-[1.04] tracking-[-0.015em] text-[var(--light)]">
+                {locale === "id"
+                  ? "Menghubungkan koridor Sumatra dan Kalimantan"
+                  : "Connecting Sumatra and Kalimantan corridors"}
+              </h2>
+            </div>
+            <p class="text-[15px] leading-[1.6] text-[var(--light-72)] lg:col-span-6">
+              {locale === "id"
+                ? "Arahkan kursor pada peta jaringan untuk meninjau titik layanan aktif kami di Jambi, Palembang, Pekanbaru, dan Kalimantan."
+                : "Move your cursor across the network map to explore our active service points across Jambi, Palembang, Pekanbaru, and Kalimantan."}
+            </p>
+          </div>
+
+          <ServiceAreaOrbit locale={locale} areas={home.areas} />
+        </div>
+      </section>
+    )}
+
+    <!-- 7. Gallery with Pill Tabs -->
+    {home.gallery.length > 0 && (
+      <section class="bg-[var(--ground)] py-[clamp(88px,10vw,150px)]">
+        <div class="mirador-wrap">
+          <div class="mirador-reveal mb-8 flex flex-col justify-between gap-6 md:flex-row md:items-end" data-reveal>
+            <div>
+              <p class="mirador-kicker text-[var(--terracotta)]">
+                {t(locale, "page.gallery")}
+              </p>
+              <h2 class="font-display mt-3 text-[clamp(34px,4.2vw,58px)] font-normal leading-[1.04] tracking-[-0.015em] text-[var(--ink)]">
+                {locale === "id" ? "Di lapangan dan perairan" : "In the field and on the river"}
+              </h2>
+            </div>
+            {presence.gallery && (
+              <a
+                href={href("/galeri")}
+                class="inline-flex h-10 w-fit items-center gap-2 rounded-full border border-[var(--ink-16)] px-5 text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--ink)] transition-colors duration-300 hover:bg-[var(--ink)] hover:text-[var(--paper)]"
+              >
+                <span>{locale === "id" ? "Lihat semua dokumentasi" : "View full gallery"}</span>
+                <MiradorIcon name="arrow-up-right" class="h-3.5 w-3.5" />
+              </a>
+            )}
+          </div>
+
+          <GallerySection locale={locale} items={home.gallery} compact />
+        </div>
+      </section>
+    )}
+
+    <!-- 8. Clients Marquee -->
+    <ClientsMarquee locale={locale} clients={home.clients} />
+
+    <!-- 9. Pre-Footer Enquiry CTA -->
+    <EnquiryBanner locale={locale} whatsapp={waDiscuss} mailto={links.mailto} />
   </main>
-  <Footer locale={locale} path={path} settings={settings} services={home.services} whatsapp={links.whatsapp} mailto={links.mailto} presence={presence} />
+
+  <Footer
+    locale={locale}
+    path="/"
+    settings={settings}
+    services={home.services}
+    whatsapp={links.whatsapp}
+    mailto={links.mailto}
+    presence={presence}
+    areasText={areasSummary}
+  />
 </Base>

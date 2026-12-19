@@ -1,18 +1,15 @@
 ---
+import { env } from "cloudflare:workers";
 import type { PageShell } from "@sbi/core";
 import type { Locale } from "@sbi/shared";
-import PageBand from "../components/PageBand.astro";
-import PhotoFrame from "../components/PhotoFrame.astro";
+import MiradorIcon from "../components/MiradorIcon.astro";
 import { localePath } from "../i18n/hreflang";
 import { t } from "../i18n/ui";
 import Page from "../layouts/Page.astro";
 import { withPreview } from "../lib/links";
+import { orderServices, serviceDescription, serviceHighlights, servicePhotoSrc } from "../lib/mirador";
 import { hasContent } from "../lib/visibility";
 
-/**
- * Layanan (direction.md 5.3, list): large alternating blocks, wide photo on one side (7 columns)
- * and text on the other (5), separated by space rather than cards. No photo: one 64ch text column.
- */
 interface Props {
   locale: Locale;
   data: PageShell;
@@ -20,32 +17,90 @@ interface Props {
 
 const { locale, data } = Astro.props;
 const preview = Astro.locals.preview === true;
-const services = data.services.filter((s) => hasContent(s.title));
+const href = (p: string) => withPreview(localePath(locale, p), preview);
+const services = orderServices(data.services.filter((s) => hasContent(s.title)));
 ---
 <Page locale={locale} title={t(locale, "page.services")} path="/layanan" shell={data}>
-  <PageBand title={t(locale, "page.services")} lead={t(locale, "home.services.intro")} />
-  <section class="bagian permukaan-kapur" aria-labelledby="halaman-judul">
-    <ul class="kontainer blok-layanan__daftar">
-      {services.map((s) => {
-        const href = withPreview(localePath(locale, `/layanan/${s.slug}`), preview);
-        const hasPhoto = Boolean(s.photo?.key && s.photoAlt?.trim());
-        return (
-          <li class:list={["blok-layanan", { "blok-layanan--tanpa-foto": !hasPhoto }]}>
-            {hasPhoto && (
-              <a class="blok-layanan__foto" href={href} tabindex="-1" aria-hidden="true">
-                <PhotoFrame media={s.photo} alt={s.photoAlt} preset="lebar" />
-              </a>
-            )}
-            <div class="blok-layanan__teks">
-              <h2><a href={href}>{s.title}</a></h2>
-              {hasContent(s.summary) && <p>{s.summary}</p>}
-              <a class="tautan" href={href}>
-                {t(locale, "home.services.more")}<span class="sr-only">: {s.title}</span>
-              </a>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  </section>
+  <div class="pt-[74px]">
+    <section class="bg-[var(--ground)] pb-[clamp(84px,10vh,130px)] pt-[clamp(36px,4vw,60px)]">
+      <div class="mirador-wrap">
+        <div class="mirador-reveal flex flex-col justify-between gap-6 lg:flex-row lg:items-end" data-reveal>
+          <div>
+            <p class="mirador-kicker text-[var(--terracotta)]">
+              {t(locale, "page.services")}
+            </p>
+            <h1 class="font-display mt-3 max-w-[18ch] text-[clamp(40px,5.4vw,76px)] font-normal leading-[1.02] tracking-[-0.02em] text-[var(--ink)]">
+              {locale === "id" ? "Layanan angkutan terpadu" : "Integrated haulage services"}
+            </h1>
+          </div>
+          <p class="max-w-[40ch] text-[15px] leading-[1.6] text-[var(--ink-66)]">
+            {t(locale, "home.services.intro")}
+          </p>
+        </div>
+
+        <div class="mirador-hairline mt-10" data-reveal data-reveal-once />
+
+        <div class="mt-12 space-y-12">
+          {services.map((srv, idx) => {
+            const code = String(idx + 1).padStart(2, "0");
+            const points = serviceHighlights(srv, locale);
+            return (
+              <div
+                class:list={[
+                  "mirador-reveal",
+                  idx === 1 && "mirador-reveal--delay-1",
+                  idx === 2 && "mirador-reveal--delay-2",
+                ]}
+                data-reveal
+              >
+                <article class="mirador-gallery-card group grid grid-cols-1 overflow-hidden rounded-[4px] bg-[var(--paper)] lg:grid-cols-12">
+                  <div class="relative aspect-[16/10] overflow-hidden bg-[var(--sand)] lg:col-span-6 lg:aspect-auto">
+                    <img
+                      src={servicePhotoSrc(srv, env)}
+                      alt={srv.photoAlt?.trim() || srv.title || ""}
+                      loading={idx === 0 ? "eager" : "lazy"}
+                      decoding="async"
+                      class="mirador-photo-grade h-full w-full object-cover transition-transform duration-700 ease-[var(--ease-mirador)] group-hover:scale-[1.05]"
+                    />
+                  </div>
+                  <div class="flex flex-col justify-between p-7 sm:p-10 lg:col-span-6">
+                    <div>
+                      <span class="mirador-kicker text-[var(--slate)]">{code}</span>
+                      <h2 class="font-display mt-2 text-[clamp(28px,3vw,42px)] leading-[1.1] text-[var(--ink)]">
+                        {srv.title}
+                      </h2>
+                      <p class="mt-4 text-[15px] leading-[1.65] text-[var(--ink-74)]">
+                        {serviceDescription(srv, locale)}
+                      </p>
+
+                      {points.length > 0 && (
+                        <ul class="mt-6 space-y-2.5 border-t border-[var(--ink-09)] pt-5 text-[14px] text-[var(--ink-66)]">
+                          {points.map((h) => (
+                            <li class="flex items-start gap-3">
+                              <span class="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--terracotta)]" aria-hidden="true" />
+                              <span>{h}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div class="mt-8">
+                      <a
+                        href={href(`/layanan/${srv.slug}`)}
+                        class="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--ink)] px-6 text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--paper)] transition-colors duration-300 hover:bg-[var(--slate)]"
+                      >
+                        <span>{t(locale, "home.services.more")}</span>
+                        <MiradorIcon name="arrow-up-right" class="h-4 w-4" />
+                      </a>
+                    </div>
+                  </div>
+                </article>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  </div>
 </Page>

@@ -1,20 +1,19 @@
 ---
+import { env } from "cloudflare:workers";
 import type { AboutPageData } from "@sbi/core";
-import type { Locale } from "@sbi/shared";
-import ClientsSection from "../components/ClientsSection.astro";
-import PageBand from "../components/PageBand.astro";
-import PhotoFrame from "../components/PhotoFrame.astro";
+import { mediaUrl, type Locale } from "@sbi/shared";
 import { t } from "../i18n/ui";
 import Page from "../layouts/Page.astro";
 import { textLines } from "../lib/lines";
+import {
+  DEFAULT_MEDIA_URLS,
+  MIRADOR_BRAND_DEFAULTS,
+  aboutIntroHeading,
+  pickGalleryPhotoByHint,
+} from "../lib/mirador";
 import { richTextHtml } from "../lib/rich-text";
 import { hasContent } from "../lib/visibility";
 
-/**
- * Tentang Kami (direction.md 5.2). Every block is rendered only when its field has content
- * (spec 5.3): profile, founding year, vision and mission, legal documents. The page itself is a
- * 404 when none of them has content (see aboutHasContent, used by the route).
- */
 interface Props {
   locale: Locale;
   data: AboutPageData;
@@ -22,84 +21,229 @@ interface Props {
 
 const { locale, data } = Astro.props;
 const about = data.about!;
-const body = richTextHtml(about.bodyHtml);
+const settings = data.settings;
+const companyName = settings?.companyName?.trim() || MIRADOR_BRAND_DEFAULTS.name;
+const motto = settings?.tagline?.trim() || MIRADOR_BRAND_DEFAULTS.motto[locale];
+
+const bodyHtml = richTextHtml(about.bodyHtml);
 const vision = about.vision?.trim();
 const mission = about.mission?.trim();
-// The mission is one point per line (admin hint): several lines become a list, a single line stays a paragraph.
 const missionLines = textLines(mission);
 const legal = (about.legalDocs ?? []).filter((d) => hasContent(d?.name));
 const year = about.foundedYear;
-// About has no alt-text field: the photo is described by the company name (data, not invented).
-const photoAlt = data.settings?.companyName?.trim() || about.title?.trim() || t(locale, "page.about");
-const hasPhoto = Boolean(about.photo?.key);
+const clients = data.clients.filter((c) => hasContent(c.name));
+
+const leftPhoto = about.photo?.key
+  ? { src: mediaUrl(about.photo.key, env), alt: companyName }
+  : pickGalleryPhotoByHint(data.gallery, /kuning|yellow|tambang|mine/i, env, DEFAULT_MEDIA_URLS.mineExcavatorYellow);
+const midPhoto = pickGalleryPhotoByHint(
+  data.gallery,
+  /berjajar|lined|dump truck/i,
+  env,
+  DEFAULT_MEDIA_URLS.dumpTruckLineup,
+);
+const rightPhoto = pickGalleryPhotoByHint(
+  data.gallery,
+  /tongkang|barge|kapal tunda|tugboat/i,
+  env,
+  DEFAULT_MEDIA_URLS.bargeMain,
+);
 ---
-<Page locale={locale} title={about.title?.trim() || t(locale, "page.about")} metaTitle={about.metaTitle} description={about.metaDescription} image={about.photo} path="/tentang" shell={data}>
-  <PageBand title={about.title?.trim() || t(locale, "page.about")} />
+<Page
+  locale={locale}
+  title={about.title?.trim() || t(locale, "page.about")}
+  metaTitle={about.metaTitle}
+  description={about.metaDescription}
+  image={about.photo}
+  path="/tentang"
+  shell={data}
+>
+  <div class="pt-[74px]">
+    <!-- Header & Editorial Intro -->
+    <section class="bg-[var(--ground)] pb-0 pt-[clamp(36px,4vw,60px)]">
+      <div class="mirador-wrap pb-14">
+        <div class="mirador-reveal" data-reveal>
+          <p class="mirador-kicker text-[var(--terracotta)]">
+            {about.title?.trim() || t(locale, "page.about")}
+          </p>
+          <h1 class="font-display mt-3 max-w-[20ch] text-[clamp(40px,5.4vw,76px)] font-normal leading-[1.02] tracking-[-0.02em] text-[var(--ink)]">
+            {aboutIntroHeading(about, locale)}
+          </h1>
+        </div>
 
-  {body && (
-    <section class="bagian permukaan-kapur" aria-label={t(locale, "about.profile")}>
-      <div class:list={["kontainer profil", { "profil--foto": hasPhoto }]}>
-        <div class="teks-kaya profil__teks" set:html={body} />
-        {hasPhoto && (
-          <div class="profil__foto">
-            <PhotoFrame media={about.photo} alt={photoAlt} preset="standar" />
+        <div class="mirador-hairline mt-10" data-reveal data-reveal-once />
+
+        <div class="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
+          <div class="mirador-reveal lg:col-span-4" data-reveal>
+            <p class="mirador-kicker text-[var(--ink-50)]">{companyName}</p>
+            <p class="font-display mt-3 text-[26px] italic leading-snug text-[var(--ink)]">
+              &ldquo;{motto}&rdquo;
+            </p>
+            {year !== null && year > 0 && (
+              <p class="mirador-kicker mt-5 text-[var(--terracotta)]">
+                {t(locale, "about.founded", { year: String(year) })}
+              </p>
+            )}
           </div>
-        )}
-      </div>
-    </section>
-  )}
 
-  {year !== null && year > 0 && (
-    <section class:list={["bagian permukaan-kapur fakta", { "fakta--rapat": body }]} aria-label={t(locale, "about.founded", { year: String(year) })}>
-      <div class="kontainer">
-        <p class="fakta__baris">{t(locale, "about.founded", { year: String(year) })}</p>
-      </div>
-    </section>
-  )}
-
-  {(vision || mission) && (
-    <section class="bagian permukaan-gelap" aria-labelledby="visi-judul">
-      <div class="kontainer">
-        <h2 id="visi-judul" class="judul-bagian">{t(locale, "about.vm")}</h2>
-        <div class="visi-misi">
-          {vision && (
-            <div>
-              <h3>{t(locale, "about.vision")}</h3>
-              <p>{vision}</p>
-            </div>
-          )}
-          {mission && (
-            <div>
-              <h3>{t(locale, "about.mission")}</h3>
-              {missionLines.length > 1 ? (
-                <ul class="visi-misi__daftar">
-                  {missionLines.map((line) => <li>{line}</li>)}
-                </ul>
-              ) : (
-                <p>{mission}</p>
-              )}
-            </div>
+          {bodyHtml && (
+            <div class="mirador-reveal mirador-reveal--delay-1 teks-kaya lg:col-span-8" data-reveal set:html={bodyHtml} />
           )}
         </div>
       </div>
-    </section>
-  )}
 
-  {legal.length > 0 && (
-    <section class="bagian permukaan-kapur" aria-labelledby="legal-judul">
-      <div class="kontainer">
-        <h2 id="legal-judul" class="judul-bagian">{t(locale, "about.legal")}</h2>
-        <dl class="legal">
-          {legal.map((d) => (
-            <div>
-              <dt>{d.name}</dt>
-              {hasContent(d.number) && <dd class="spec">{d.number}</dd>}
-            </div>
-          ))}
-        </dl>
+      <div class="mirador-reveal mirador-reveal--media mirador-reveal--delay-1 w-full" data-reveal>
+        <div class="relative grid h-[50vh] min-h-[340px] max-h-[520px] w-full grid-cols-1 overflow-hidden bg-[var(--dark)] md:grid-cols-3">
+          <div class="relative h-full overflow-hidden">
+            <img
+              src={leftPhoto.src}
+              alt={
+                leftPhoto.alt ||
+                (locale === "id"
+                  ? "Ekskavator dan dump truck di lokasi tambang"
+                  : "Excavator and dump truck at the mine")
+              }
+              loading="eager"
+              decoding="async"
+              class="mirador-photo-grade h-full w-full object-cover"
+            />
+          </div>
+          <div class="relative hidden h-full overflow-hidden md:block">
+            <img
+              src={midPhoto.src}
+              alt={
+                midPhoto.alt ||
+                (locale === "id"
+                  ? "Armada dump truck LGMG MT50 berjajar"
+                  : "LGMG MT50 dump trucks lined up")
+              }
+              loading="lazy"
+              decoding="async"
+              class="mirador-photo-grade h-full w-full object-cover"
+            />
+          </div>
+          <div class="relative hidden h-full overflow-hidden md:block">
+            <img
+              src={rightPhoto.src}
+              alt={
+                rightPhoto.alt ||
+                (locale === "id"
+                  ? "Transportasi sungai dan tongkang"
+                  : "River transportation and barge")
+              }
+              loading="lazy"
+              decoding="async"
+              class="mirador-photo-grade h-full w-full object-cover"
+            />
+          </div>
+          <span
+            aria-hidden="true"
+            class="mirador-grain pointer-events-none absolute inset-0 opacity-25 mix-blend-overlay"
+          />
+        </div>
       </div>
     </section>
-  )}
 
-  <ClientsSection locale={locale} clients={data.clients} />
+    <!-- Vision & Mission -->
+    {(vision || mission) && (
+      <section class="relative bg-[var(--dark)] py-20 text-[var(--light)] md:py-28">
+        <span
+          aria-hidden="true"
+          class="mirador-grain pointer-events-none absolute inset-0 opacity-20 mix-blend-overlay"
+        />
+        <div class="mirador-wrap relative z-10">
+          <div class="mirador-reveal grid grid-cols-1 gap-10 lg:grid-cols-12" data-reveal>
+            {vision && (
+              <div class="lg:col-span-5">
+                <p class="mirador-kicker text-[var(--mist)]">
+                  {t(locale, "about.vm")}
+                </p>
+                <h2 class="font-display mt-3 text-[clamp(34px,4vw,54px)] font-normal leading-[1.06] text-[var(--light)]">
+                  {t(locale, "about.vision")}
+                </h2>
+                <p class="mt-5 text-[17px] leading-[1.65] text-[var(--light-72)]">
+                  {vision}
+                </p>
+              </div>
+            )}
+
+            {mission && (
+              <div class={vision ? "lg:col-span-7" : "lg:col-span-12"}>
+                <p class="mirador-kicker text-[var(--mist)]">
+                  {t(locale, "about.mission")}
+                </p>
+                <div class="mt-5 border-t border-[var(--light-17)]">
+                  {(missionLines.length > 0 ? missionLines : [mission]).map((item, idx) => (
+                    <div class="flex items-baseline gap-6 border-b border-[var(--light-17)] py-6">
+                      <span class="mirador-kicker text-[var(--mist)]">
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                      <p class="font-display text-[clamp(24px,2.4vw,32px)] leading-[1.2] text-[var(--light)]">
+                        {item}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    )}
+
+    <!-- Legal Documents (when populated in CMS) -->
+    {legal.length > 0 && (
+      <section class="bg-[var(--ground)] py-16">
+        <div class="mirador-wrap">
+          <p class="mirador-kicker text-[var(--terracotta)]">{t(locale, "about.legal")}</p>
+          <div class="mt-6 grid grid-cols-1 border-t border-[var(--ink-16)] sm:grid-cols-2 lg:grid-cols-3">
+            {legal.map((d) => (
+              <div class="border-b border-[var(--ink-16)] py-5 sm:px-4">
+                <div class="font-display text-[24px] text-[var(--ink)]">{d.name}</div>
+                {hasContent(d.number) && <div class="mt-1 text-[14px] text-[var(--ink-66)]">{d.number}</div>}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    )}
+
+    <!-- Clients Directory -->
+    {clients.length > 0 && (
+      <section class="bg-[var(--paper)] py-[clamp(100px,12vh,150px)]">
+        <div class="mirador-wrap">
+          <div class="mirador-reveal" data-reveal>
+            <p class="mirador-kicker text-[var(--terracotta)]">
+              {t(locale, "home.clients")}
+            </p>
+            <h2 class="font-display mt-3 text-[clamp(32px,4vw,52px)] font-normal leading-[1.05] text-[var(--ink)]">
+              {locale === "id"
+                ? "Dipercaya oleh mitra industri"
+                : "Trusted by industry partners"}
+            </h2>
+          </div>
+
+          <div class="mt-10 grid grid-cols-1 border-t border-[var(--ink-16)] sm:grid-cols-2 lg:grid-cols-3">
+            {clients.map((client, idx) => (
+              <div
+                class:list={[
+                  "mirador-reveal flex items-baseline justify-between gap-4 border-b border-[var(--ink-16)] py-5 sm:px-4",
+                  idx % 3 === 1 && "mirador-reveal--delay-1",
+                  idx % 3 === 2 && "mirador-reveal--delay-2",
+                ]}
+                data-reveal
+              >
+                <span class="font-display text-[24px] leading-snug text-[var(--ink)]">
+                  {client.name}
+                </span>
+                <span class="mirador-kicker text-[var(--ink-50)]">
+                  {String(idx + 1).padStart(2, "0")}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    )}
+  </div>
 </Page>

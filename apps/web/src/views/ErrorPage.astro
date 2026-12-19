@@ -1,38 +1,67 @@
 ---
 import type { Locale } from "@sbi/shared";
+import Footer from "../components/Footer.astro";
+import MiradorIcon from "../components/MiradorIcon.astro";
 import Nav from "../components/Nav.astro";
-import RiverRibbon from "../components/RiverRibbon.astro";
 import { localePath } from "../i18n/hreflang";
 import { t } from "../i18n/ui";
 import Base from "../layouts/Base.astro";
 import { withPreview } from "../lib/links";
+import { MIRADOR_BRAND_DEFAULTS } from "../lib/mirador";
 
-/**
- * Themed 404 and 500 (direction.md 5.7): brand surface, static ribbon, one sentence, a link home.
- * Reads nothing from D1, so it still renders when the database is the problem. Astro's built-in
- * 404 uses an inline <style>, which the public CSP blocks (docs/security-checklist.md 2.3).
- */
 interface Props {
   kind: "404" | "500";
 }
 
 const { kind } = Astro.props;
-const locale: Locale = Astro.url.pathname === "/en" || Astro.url.pathname.startsWith("/en/") ? "en" : "id";
+const locale: Locale =
+  Astro.url.pathname === "/en" || Astro.url.pathname.startsWith("/en/") ? "en" : "id";
 const title = t(locale, kind === "404" ? "notfound.title" : "error.title");
 const body = t(locale, kind === "404" ? "notfound.body" : "error.body");
+const homeHref = withPreview(localePath(locale, "/"), Astro.locals.preview === true);
 ---
 <Base locale={locale} title={title} path="/" error>
-  <Nav locale={locale} path={Astro.url.pathname} langPath="/" whatsapp={null} mailto={null} />
-  <main id="isi" tabindex="-1">
-    <section class="galat permukaan-brand" aria-labelledby="galat-judul">
-      <RiverRibbon id="galat-pita" />
-      <div class="kontainer">
-        <div class="hero__isi">
-          <h1 id="galat-judul">{title}</h1>
-          <p class="lead">{body}</p>
-          <a class="tombol tombol--putih" href={withPreview(localePath(locale, "/"), Astro.locals.preview === true)}>{t(locale, "back.home")}</a>
-        </div>
+  <Nav
+    locale={locale}
+    path={Astro.url.pathname}
+    langPath="/"
+    companyName={MIRADOR_BRAND_DEFAULTS.name}
+    whatsapp={null}
+    mailto={null}
+  />
+  <main id="isi" tabindex="-1" class="flex flex-1 items-center bg-[var(--dark)] pt-[74px] text-[var(--light)]" data-page-frame>
+    <section class="relative w-full py-24" aria-labelledby="galat-judul">
+      <span
+        aria-hidden="true"
+        class="mirador-grain pointer-events-none absolute inset-0 opacity-20 mix-blend-overlay"
+      />
+      <div class="mirador-wrap relative z-10">
+        <p class="mirador-kicker text-[var(--mist)]">{kind}</p>
+        <h1
+          id="galat-judul"
+          class="font-display mt-3 max-w-[18ch] text-[clamp(40px,5.4vw,76px)] font-normal leading-[1.02] tracking-[-0.02em] text-[var(--light)]"
+        >
+          {title}
+        </h1>
+        <p class="mt-4 max-w-[46ch] text-[16px] leading-[1.6] text-[var(--light-72)]">
+          {body}
+        </p>
+        <a
+          href={homeHref}
+          class="mt-8 inline-flex h-11 items-center gap-2 rounded-full bg-[var(--light)] px-6 text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--ink)] transition-colors duration-300 hover:bg-[var(--mist)]"
+        >
+          <span>{t(locale, "back.home")}</span>
+          <MiradorIcon name="arrow-up-right" class="h-4 w-4" />
+        </a>
       </div>
     </section>
   </main>
+  <Footer
+    locale={locale}
+    path="/"
+    settings={null}
+    services={[]}
+    whatsapp={null}
+    mailto={null}
+  />
 </Base>

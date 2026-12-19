@@ -1,24 +1,17 @@
 ---
+import { env } from "cloudflare:workers";
 import type { ServicePageData, ServiceView } from "@sbi/core";
 import type { Locale } from "@sbi/shared";
-import Icon from "../components/Icon.astro";
-import PageBand from "../components/PageBand.astro";
-import PhotoFrame from "../components/PhotoFrame.astro";
-import ServiceRow from "../components/ServiceRow.astro";
+import MiradorIcon from "../components/MiradorIcon.astro";
 import { localePath } from "../i18n/hreflang";
 import { t } from "../i18n/ui";
 import Page from "../layouts/Page.astro";
 import { contactLinks, whatsappLink } from "../lib/contact-links";
 import { withPreview } from "../lib/links";
+import { orderServices, serviceDescription, serviceHighlights, servicePhotoSrc } from "../lib/mirador";
 import { richTextHtml } from "../lib/rich-text";
 import { hasContent } from "../lib/visibility";
 
-/**
- * Service detail (direction.md 5.3): short brand band with breadcrumb and h1, the main photo
- * overlapping it, the description (sanitised rich text) beside a sticky contact panel whose
- * WhatsApp message names the service, then two other services. The route 404s for an unknown or
- * draft slug before this view is ever rendered.
- */
 interface Props {
   locale: Locale;
   data: ServicePageData & { service: ServiceView };
@@ -28,61 +21,176 @@ const { locale, data } = Astro.props;
 const s = data.service;
 const preview = Astro.locals.preview === true;
 const href = (p: string) => withPreview(localePath(locale, p), preview);
+
+const ordered = orderServices(data.services.filter((o) => hasContent(o.title)));
+const idx = ordered.findIndex((o) => o.slug === s.slug);
+const code = String((idx >= 0 ? idx : 0) + 1).padStart(2, "0");
 const title = s.title?.trim() || s.slug;
-const body = richTextHtml(s.descriptionHtml);
+const desc = serviceDescription(s, locale);
+const bodyHtml = richTextHtml(s.descriptionHtml);
+const points = serviceHighlights(s, locale);
 const settings = data.settings;
-const ask = whatsappLink(settings?.whatsapp ?? null, t(locale, "service.message", { title }));
+const waHref = whatsappLink(settings?.whatsapp ?? null, t(locale, "service.message", { title }));
 const { mailto } = contactLinks({ whatsapp: null, email: settings?.email ?? null }, locale);
-const others = data.services.filter((o) => o.slug !== s.slug && hasContent(o.title)).slice(0, 2);
-const hasPhoto = Boolean(s.photo?.key && s.photoAlt?.trim());
-const crumbs = [
-  { label: t(locale, "nav.home"), href: href("/") },
-  { label: t(locale, "nav.services"), href: href("/layanan") },
-];
+const others = ordered.filter((o) => o.slug !== s.slug).slice(0, 2);
 ---
-<Page locale={locale} title={title} metaTitle={s.metaTitle} description={s.metaDescription || s.summary} image={s.photo} path={`/layanan/${s.slug}`} shell={data}>
-  <PageBand title={title} lead={s.summary} breadcrumb={crumbs} breadcrumbLabel={t(locale, "nav.breadcrumb")} overlap={hasPhoto} />
-  {hasPhoto && (
-    <div class="detail__foto">
-      <div class="kontainer">
-        <PhotoFrame media={s.photo} alt={s.photoAlt} preset="lebar" eager motion={false} />
-      </div>
-    </div>
-  )}
-  {(body || ask || mailto) && (
-    <section class="bagian permukaan-kapur" aria-label={title}>
-      <div class:list={["kontainer detail", { "detail--tanpa-teks": !body }]}>
-        {body && <div class="teks-kaya detail__teks" set:html={body} />}
-        {(ask || mailto) && (
-          <aside class="panel-tanya" aria-labelledby="tanya-judul">
-            <h2 id="tanya-judul">{t(locale, "service.ask")}</h2>
-            {ask && (
-              <a class="tombol tombol--hijau" href={ask} rel="noopener noreferrer" target="_blank">
-                <Icon name="chat" />
-                {t(locale, "cta.whatsapp")}
-              </a>
+<Page
+  locale={locale}
+  title={title}
+  metaTitle={s.metaTitle}
+  description={s.metaDescription || s.summary}
+  image={s.photo}
+  path={`/layanan/${s.slug}`}
+  shell={data}
+>
+  <div class="pt-[74px]">
+    <section class="bg-[var(--ground)] pb-[clamp(84px,10vh,130px)] pt-[clamp(32px,3.5vw,52px)]">
+      <div class="mirador-wrap">
+        <a
+          href={href("/layanan")}
+          class="inline-flex items-center gap-2 text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--ink-66)] transition-colors hover:text-[var(--ink)]"
+        >
+          <MiradorIcon name="arrow-left" class="h-3.5 w-3.5" />
+          <span>{locale === "id" ? "Kembali ke Layanan" : "Back to Services"}</span>
+        </a>
+
+        <div class="mirador-reveal mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end" data-reveal>
+          <div class="lg:col-span-7">
+            <p class="mirador-kicker text-[var(--terracotta)]">
+              {locale === "id" ? "Layanan" : "Service"} · {code}
+            </p>
+            <h1 class="font-display mt-3 text-[clamp(38px,5vw,70px)] font-normal leading-[1.03] tracking-[-0.02em] text-[var(--ink)]">
+              {title}
+            </h1>
+          </div>
+          <p class="text-[16px] leading-[1.65] text-[var(--ink-74)] lg:col-span-5">
+            {desc}
+          </p>
+        </div>
+
+        <div class="mirador-reveal mirador-reveal--media mirador-reveal--delay-1 mt-10" data-reveal>
+          <div class="aspect-[16/8.2] w-full overflow-hidden rounded-[4px] bg-[var(--sand)]">
+            <img
+              src={servicePhotoSrc(s, env)}
+              alt={s.photoAlt?.trim() || title}
+              loading="eager"
+              decoding="async"
+              class="mirador-photo-grade h-full w-full object-cover"
+            />
+          </div>
+        </div>
+
+        <div class="mt-12 grid grid-cols-1 gap-10 lg:grid-cols-12">
+          <div class="mirador-reveal lg:col-span-7" data-reveal>
+            <p class="mirador-kicker text-[var(--slate)]">
+              {locale === "id" ? "Cakupan & Keunggulan" : "Scope & Highlights"}
+            </p>
+            {points.length > 0 && (
+              <div class="mt-4 border-t border-[var(--ink-16)]">
+                {points.map((item, i) => (
+                  <div class="flex items-baseline gap-5 border-b border-[var(--ink-16)] py-5">
+                    <span class="mirador-kicker text-[var(--terracotta)]">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span class="font-display text-[26px] leading-snug text-[var(--ink)]">
+                      {item}
+                    </span>
+                  </div>
+                ))}
+              </div>
             )}
-            {mailto && (
-              <a class="tautan-email" href={mailto}>
-                <Icon name="mail" />
-                {t(locale, "cta.email")}
-              </a>
-            )}
-          </aside>
+            {bodyHtml && <div class="teks-kaya mt-8" set:html={bodyHtml} />}
+          </div>
+
+          {(waHref || mailto) && (
+            <div class="mirador-reveal mirador-reveal--delay-1 lg:col-span-5" data-reveal>
+              <div class="rounded-[4px] bg-[var(--paper)] p-7 sm:p-9">
+                <p class="mirador-kicker text-[var(--terracotta)]">
+                  {t(locale, "service.ask")}
+                </p>
+                <h2 class="font-display mt-2 text-[30px] leading-tight text-[var(--ink)]">
+                  {title}
+                </h2>
+                <p class="mt-3 text-[14px] leading-[1.6] text-[var(--ink-66)]">
+                  {locale === "id"
+                    ? "Tim operasional kami siap merespons kebutuhan rute, jadwal, dan ketersediaan armada."
+                    : "Our operations team is ready to discuss your routes, schedules, and fleet availability."}
+                </p>
+                <div class="mt-6 flex flex-col gap-3">
+                  {waHref && (
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[var(--ink)] px-6 text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--paper)] transition-colors duration-300 hover:bg-[var(--slate)]"
+                    >
+                      <span>{t(locale, "cta.whatsapp")}</span>
+                      <MiradorIcon name="arrow-up-right" class="h-4 w-4" />
+                    </a>
+                  )}
+                  {mailto && (
+                    <a
+                      href={mailto}
+                      class="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[var(--ink-16)] px-6 text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--ink)] transition-colors duration-300 hover:bg-[var(--ink)] hover:text-[var(--paper)]"
+                    >
+                      <MiradorIcon name="mail" class="h-3.5 w-3.5" />
+                      <span>{t(locale, "cta.email")}</span>
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {others.length > 0 && (
+          <>
+            <div class="mirador-hairline mt-20" data-reveal data-reveal-once />
+            <div class="mt-12">
+              <p class="mirador-kicker text-[var(--ink-50)]">
+                {t(locale, "service.others")}
+              </p>
+              <div class="mt-6 grid grid-cols-1 gap-8 md:grid-cols-2">
+                {others.map((other) => {
+                  const oIdx = ordered.findIndex((x) => x.slug === other.slug);
+                  const oCode = String((oIdx >= 0 ? oIdx : 0) + 1).padStart(2, "0");
+                  return (
+                    <a
+                      href={href(`/layanan/${other.slug}`)}
+                      class="mirador-gallery-card group flex flex-col overflow-hidden rounded-[4px] bg-[var(--paper)] sm:flex-row"
+                    >
+                      <div class="aspect-[4/3] w-full shrink-0 overflow-hidden bg-[var(--sand)] sm:w-48">
+                        <img
+                          src={servicePhotoSrc(other, env)}
+                          alt={other.photoAlt?.trim() || other.title || ""}
+                          loading="lazy"
+                          decoding="async"
+                          class="mirador-photo-grade h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
+                        />
+                      </div>
+                      <div class="flex flex-1 flex-col justify-between p-6">
+                        <div>
+                          <span class="mirador-kicker text-[var(--terracotta)]">{oCode}</span>
+                          <h3 class="font-display mt-1 text-[26px] leading-tight text-[var(--ink)]">
+                            {other.title}
+                          </h3>
+                          {hasContent(other.summary) && (
+                            <p class="mt-2 text-[14px] text-[var(--ink-66)]">{other.summary}</p>
+                          )}
+                        </div>
+                        <div class="mt-4 inline-flex items-center gap-1.5 text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--ink)]">
+                          <span>{t(locale, "home.services.more")}</span>
+                          <MiradorIcon name="arrow-up-right" class="h-3.5 w-3.5" />
+                        </div>
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          </>
         )}
       </div>
     </section>
-  )}
-  {others.length > 0 && (
-    <section class="bagian permukaan-kapur-2" aria-labelledby="lainnya-judul">
-      <div class="kontainer">
-        <h2 id="lainnya-judul" class="judul-bagian">{t(locale, "service.others")}</h2>
-        <ul class="layanan__daftar layanan__daftar--lain">
-          {others.map((o) => (
-            <li><ServiceRow locale={locale} service={o} /></li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  )}
+  </div>
 </Page>

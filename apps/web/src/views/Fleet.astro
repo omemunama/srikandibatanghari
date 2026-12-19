@@ -1,18 +1,14 @@
 ---
+import { env } from "cloudflare:workers";
 import type { FleetPageData } from "@sbi/core";
-import { fleetCategories, type Locale } from "@sbi/shared";
-import FleetPlate from "../components/FleetPlate.astro";
-import PageBand from "../components/PageBand.astro";
+import type { Locale } from "@sbi/shared";
+import MiradorIcon from "../components/MiradorIcon.astro";
 import { t, type UiKey } from "../i18n/ui";
 import Page from "../layouts/Page.astro";
+import { whatsappLink } from "../lib/contact-links";
+import { fleetDisplaySpecs, fleetPhotoSrc } from "../lib/mirador";
 import { hasContent } from "../lib/visibility";
 
-/**
- * Armada (direction.md 5.4): fleet plates on paper, alternating sides. Grouped under a heading per
- * category only when more than one category has items. Lists exactly the visible fleet items: no
- * category is added or removed by the template (excavator and tugboat appear only if an admin adds
- * and publishes them).
- */
 interface Props {
   locale: Locale;
   data: FleetPageData;
@@ -20,35 +16,103 @@ interface Props {
 
 const { locale, data } = Astro.props;
 const items = data.fleet.filter((f) => hasContent(f.name));
-const compact = items.length > 6;
-const groups = fleetCategories
-  .map((category) => ({ category, items: items.filter((f) => f.category === category) }))
-  .filter((g) => g.items.length > 0);
-const grouped = groups.length > 1;
 const whatsapp = data.settings?.whatsapp ?? null;
 ---
 <Page locale={locale} title={t(locale, "page.fleet")} path="/armada" shell={data}>
-  <PageBand title={t(locale, "page.fleet")} />
-  <section class="bagian permukaan-kapur armada-halaman" aria-labelledby="halaman-judul">
-    <div class="kontainer">
-      {grouped ? (
-        groups.map((g) => (
-          <div class="armada__kelompok">
-            <h2 class="judul-bagian">{t(locale, `fleet.${g.category}` as UiKey)}</h2>
-            <ul class="armada__daftar">
-              {g.items.map((f) => (
-                <li><FleetPlate locale={locale} item={f} whatsapp={whatsapp} compact={compact} level={3} /></li>
-              ))}
-            </ul>
-          </div>
-        ))
-      ) : (
-        <ul class="armada__daftar armada__daftar--awal">
-          {items.map((f) => (
-            <li><FleetPlate locale={locale} item={f} whatsapp={whatsapp} compact={compact} level={2} /></li>
-          ))}
-        </ul>
-      )}
-    </div>
-  </section>
+  <div class="pt-[74px]">
+    <section class="bg-[var(--ground)] pb-[clamp(84px,10vh,130px)] pt-[clamp(36px,4vw,60px)]">
+      <div class="mirador-wrap">
+        <div class="mirador-reveal" data-reveal>
+          <p class="mirador-kicker text-[var(--terracotta)]">
+            {t(locale, "page.fleet")}
+          </p>
+          <h1 class="font-display mt-3 max-w-[18ch] text-[clamp(40px,5.4vw,76px)] font-normal leading-[1.02] tracking-[-0.02em] text-[var(--ink)]">
+            {locale === "id"
+              ? "Armada tambang dan transportasi sungai"
+              : "Mining haulage and river transport fleet"}
+          </h1>
+        </div>
+
+        <div class="mirador-hairline mt-10" data-reveal data-reveal-once />
+
+        <div class="mt-12 space-y-12">
+          {items.map((unit, idx) => {
+            const catLabel = t(locale, `fleet.${unit.category}` as UiKey);
+            const unitLabel =
+              unit.quantity === 1 ? t(locale, "home.fleet.unit.one") : t(locale, "home.fleet.unit");
+            const specs = fleetDisplaySpecs(unit, locale);
+            const askWa = whatsappLink(
+              whatsapp,
+              locale === "id"
+                ? `Halo PT Srikandi Batanghari Indonesia, saya ingin menanyakan ketersediaan ${unit.name}.`
+                : `Hello PT Srikandi Batanghari Indonesia, I would like to ask about ${unit.name} availability.`,
+            );
+            return (
+              <div
+                class:list={["mirador-reveal", idx % 2 === 1 && "mirador-reveal--delay-1"]}
+                data-reveal
+              >
+                <article class="mirador-gallery-card group grid grid-cols-1 overflow-hidden rounded-[4px] bg-[var(--paper)] lg:grid-cols-12">
+                  <div class="relative aspect-[16/10] overflow-hidden bg-[var(--sand)] lg:col-span-6 lg:aspect-auto">
+                    <img
+                      src={fleetPhotoSrc(unit, env)}
+                      alt={`${catLabel}: ${unit.name}`}
+                      loading={idx === 0 ? "eager" : "lazy"}
+                      decoding="async"
+                      class="mirador-photo-grade h-full w-full object-cover transition-transform duration-700 ease-[var(--ease-mirador)] group-hover:scale-[1.05]"
+                    />
+                  </div>
+                  <div class="flex flex-col justify-between p-5 sm:p-10 lg:col-span-6">
+                    <div>
+                      <div class="flex flex-wrap items-baseline justify-between gap-3 sm:gap-4">
+                        <div>
+                          <span class="mirador-kicker text-[var(--slate)]">{catLabel}</span>
+                          <h2 class="font-display mt-1.5 text-[clamp(28px,3.2vw,44px)] leading-[1.08] text-[var(--ink)]">
+                            {unit.name}
+                          </h2>
+                        </div>
+                        {unit.quantity !== null && (
+                          <div class="shrink-0 text-right">
+                            <span class="font-display text-[36px] leading-none text-[var(--ink)] sm:text-[48px]">
+                              {unit.quantity}
+                            </span>
+                            <span class="ml-1.5 text-[12px] uppercase tracking-[0.14em] text-[var(--ink-66)] sm:text-[13px]">
+                              {unitLabel}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {specs.length > 0 && (
+                        <div class="mt-7 border-t border-[var(--ink-09)]">
+                          {specs.map((spec) => (
+                            <div class="flex items-center justify-between gap-4 border-b border-[var(--ink-09)] py-3.5 text-[14px] sm:text-[15px]">
+                              <span class="text-[var(--ink-66)]">{spec.label}</span>
+                              <span class="text-right font-medium text-[var(--ink)]">{spec.value}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {askWa && (
+                      <a
+                        href={askWa}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--ink)] px-6 text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--paper)] transition-colors duration-300 hover:bg-[var(--slate)]"
+                      >
+                        <span>{t(locale, "home.fleet.ask")}</span>
+                        <MiradorIcon name="arrow-up-right" class="h-4 w-4" />
+                      </a>
+                    )}
+                  </div>
+                </article>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  </div>
 </Page>

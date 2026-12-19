@@ -157,10 +157,12 @@ describe('createPublicService', () => {
       settings: null,
       services: [],
       presence: { services: false, fleet: false, gallery: false, about: false },
+      about: null,
       industries: [],
       fleet: [],
       areas: [],
       clients: [],
+      gallery: [],
     })
   })
 

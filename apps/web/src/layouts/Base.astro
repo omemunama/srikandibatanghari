@@ -2,8 +2,8 @@
 import type { MediaRef, SettingsView } from "@sbi/core";
 import type { Locale } from "@sbi/shared";
 import { ClientRouter } from "astro:transitions";
-import marcellusUrl from "@fontsource/marcellus/files/marcellus-latin-400-normal.woff2?url";
-import barlowUrl from "@fontsource/barlow/files/barlow-latin-400-normal.woff2?url";
+import cormorantUrl from "@fontsource/cormorant-garamond/files/cormorant-garamond-latin-400-normal.woff2?url";
+import archivoUrl from "@fontsource/archivo/files/archivo-latin-400-normal.woff2?url";
 import Seo from "../components/Seo.astro";
 import { t } from "../i18n/ui";
 import "../styles/global.css";
@@ -12,45 +12,62 @@ interface Props {
   locale: Locale;
   title: string;
   description?: string | null;
-  /** Path of this page without the locale prefix, e.g. "/" or "/layanan/sewa-tongkang". */
   path: string;
-  /** Company Settings: SEO defaults for title, description and og:image (components/Seo.astro). */
   settings?: SettingsView | null;
-  /** Primary photo of the page, for og:image. */
   image?: MediaRef | null;
-  /** Structured data (JSON-LD) for this page. */
   jsonLd?: object | null;
-  /** Error pages are not canonical pages: no canonical or hreflang links. */
   error?: boolean;
 }
 
 const { locale, title, description, path, settings, image, jsonLd, error = false } = Astro.props;
-
-// Fonts: only the two faces above the fold are preloaded (~37 KB); the ?url imports resolve to
-// the same hashed files global.css uses.
-// View transitions: Astro 7.5 <ClientRouter />. Its script is a bundled module under /_astro/
-// and its route-announcer style lands in the external stylesheet, so the strict CSP holds (no
-// inline script or style; checked in the built HTML). fallback="swap" keeps client-side
-// navigation (and the curtain, A7) in browsers without the View Transition API; the browser
-// cross-fade itself is switched off in global.css. Avoid transition:* directives and client:*
-// islands on public pages: they would need inline code.
 ---
 <!doctype html>
 <html lang={locale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <Seo locale={locale} title={title} description={description} path={path} settings={settings} image={image} jsonLd={jsonLd} error={error} />
-    <meta name="theme-color" content="#008352" />
+    <Seo
+      locale={locale}
+      title={title}
+      description={description}
+      path={path}
+      settings={settings}
+      image={image}
+      jsonLd={jsonLd}
+      error={error}
+    />
+    <meta name="theme-color" content="#f2f1e9" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="preload" as="font" type="font/woff2" href={marcellusUrl} crossorigin />
-    <link rel="preload" as="font" type="font/woff2" href={barlowUrl} crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href={cormorantUrl} crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href={archivoUrl} crossorigin />
     <ClientRouter fallback="swap" />
   </head>
   <body>
     <a class="lompat" href="#isi">{t(locale, "skip")}</a>
-    <slot />
-    <div id="tirai" aria-hidden="true"></div>
+    <div class="flex min-h-screen flex-col bg-[var(--ground)] text-[var(--ink)]">
+      <slot />
+    </div>
+    <div id="tirai" aria-hidden="true">
+      <div class="tirai__gelombang" data-tirai-gelombang>
+        <svg viewBox="0 0 1600 1000" preserveAspectRatio="none" class="tirai__svg" aria-hidden="true">
+          <!-- Layer 1: mist leading/trailing water film + droplets -->
+          <path
+            class="tirai__l1"
+            d="M 120 0 H 1480 C 1560 150, 1410 310, 1525 485 C 1610 620, 1430 810, 1495 1000 H 140 C 65 830, 195 650, 105 490 C 20 330, 185 160, 120 0 Z M 1555 215 a 18 28 0 1 0 0.1 0 Z M 1572 560 a 22 34 0 1 0 0.1 0 Z M 1538 825 a 16 25 0 1 0 0.1 0 Z M 55 260 a 16 25 0 1 0 0.1 0 Z M 42 640 a 20 30 0 1 0 0.1 0 Z"
+          />
+          <!-- Layer 2: slate deep river wave + coalescing droplets -->
+          <path
+            class="tirai__l2"
+            d="M 175 0 H 1420 C 1495 170, 1365 340, 1460 510 C 1535 645, 1380 830, 1435 1000 H 190 C 125 820, 240 660, 160 500 C 85 350, 235 175, 175 0 Z M 1505 340 a 16 26 0 1 0 0.1 0 Z M 1490 715 a 18 28 0 1 0 0.1 0 Z M 98 415 a 15 24 0 1 0 0.1 0 Z"
+          />
+          <!-- Layer 3: solid Mirador dark core with organic liquid edges -->
+          <path
+            class="tirai__l3"
+            d="M 235 0 H 1365 C 1425 180, 1320 355, 1395 525 C 1455 660, 1325 840, 1375 1000 H 250 C 195 830, 295 660, 225 505 C 165 365, 290 180, 235 0 Z"
+          />
+        </svg>
+      </div>
+    </div>
     <script>
       import "../scripts/animations.ts";
     </script>
