@@ -1,40 +1,15 @@
 ---
 /**
  * Small line icons (24 px grid, currentColor), decorative: always aria-hidden. Industry icons are
- * picked by the free-text "Ikon (nama)" field in the admin; names listed in `aliases`. An unknown
+ * picked by the free-text "Ikon (nama)" field in the admin; names listed in lib/icons.ts. An unknown
  * or empty name renders nothing (direction.md 3.5: no placeholder).
  */
+import { iconKey } from "../lib/icons";
+
 interface Props {
   name: string | null | undefined;
   class?: string;
 }
-
-const aliases: Record<string, string> = {
-  whatsapp: "chat",
-  chat: "chat",
-  email: "mail",
-  mail: "mail",
-  menu: "menu",
-  close: "close",
-  tutup: "close",
-  prev: "prev",
-  next: "next",
-  tambang: "tambang",
-  pertambangan: "tambang",
-  mining: "tambang",
-  kebun: "kebun",
-  perkebunan: "kebun",
-  plantation: "kebun",
-  dagang: "dagang",
-  perdagangan: "dagang",
-  distribusi: "dagang",
-  trade: "dagang",
-  distribution: "dagang",
-  truk: "truk",
-  truck: "truk",
-  tongkang: "tongkang",
-  barge: "tongkang",
-};
 
 const paths: Record<string, string> = {
   chat: "M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5v-9Z M8.5 8.5h7 M8.5 11.5h4.5",
@@ -51,7 +26,7 @@ const paths: Record<string, string> = {
 };
 
 const { name, class: className } = Astro.props;
-const key = name ? aliases[name.trim().toLowerCase()] : undefined;
+const key = iconKey(name);
 const d = key ? paths[key] : undefined;
 ---
 {d && (

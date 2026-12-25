@@ -1,8 +1,8 @@
 ---
 import type { Locale } from "@sbi/shared";
 import { t } from "../i18n/ui";
+import Arus from "./Arus.astro";
 import Icon from "./Icon.astro";
-import RiverRibbon from "./RiverRibbon.astro";
 
 /** Closing band (direction.md 5.1 #7). Not rendered when there is no usable contact at all. */
 interface Props {
@@ -15,7 +15,6 @@ const { locale, whatsapp, mailto } = Astro.props;
 ---
 {(whatsapp || mailto) && (
   <section class="bagian penutup permukaan-brand" aria-labelledby="penutup-judul">
-    <RiverRibbon id="penutup-pita" />
     <div class="kontainer">
       <div class="penutup__isi">
         <h2 id="penutup-judul" class="judul-bagian">{t(locale, "home.cta.title")}</h2>
@@ -36,5 +35,6 @@ const { locale, whatsapp, mailto } = Astro.props;
         </div>
       </div>
     </div>
+    <Arus tujuan="dalam" />
   </section>
 )}

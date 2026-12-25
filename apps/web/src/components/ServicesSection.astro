@@ -1,13 +1,17 @@
 ---
+import { env } from "cloudflare:workers";
 import type { ServiceView } from "@sbi/core";
-import type { Locale } from "@sbi/shared";
+import { mediaUrl, type Locale } from "@sbi/shared";
+import { localePath } from "../i18n/hreflang";
 import { t } from "../i18n/ui";
+import { withPreview } from "../lib/links";
 import { hasContent } from "../lib/visibility";
-import ServiceRow from "./ServiceRow.astro";
+import Icon from "./Icon.astro";
 
 /**
- * Services (direction.md 5.1 #2): sticky heading column, then one wide row per published service
- * (however many there are), each row a single link to the detail page, with the small 3:2 photo.
+ * Services (direction.md 15): one full-screen panel per published service. From 1024 px with motion
+ * allowed, scripts/animations.ts pins the section and moves the panels sideways with the scroll.
+ * Everywhere else (mobile, no JS, reduced motion) the panels simply stack.
  */
 interface Props {
   locale: Locale;
@@ -15,23 +19,45 @@ interface Props {
 }
 
 const { locale, services } = Astro.props;
+const preview = Astro.locals.preview === true;
 const rows = services.filter((s) => hasContent(s.title));
 ---
 {hasContent(rows) && (
-  <section id="layanan" class="bagian permukaan-kapur" aria-labelledby="layanan-judul" data-alur>
-    <div class="rel" aria-hidden="true"><span class="rel__garis"></span><span class="rel__titik"></span></div>
-    <div class="kontainer layanan">
-      <div class="layanan__kepala">
+  <section id="layanan" class="geser permukaan-dalam" aria-labelledby="layanan-judul" data-geser>
+    <div class="geser__kepala">
+      <div class="kontainer">
         <h2 id="layanan-judul" class="judul-bagian">{t(locale, "home.services")}</h2>
         <p>{t(locale, "home.services.intro")}</p>
       </div>
-      <ul class="layanan__daftar">
-        {rows.map((s) => (
-          <li>
-            <ServiceRow locale={locale} service={s} />
-          </li>
-        ))}
-      </ul>
     </div>
+    <ul class="geser__lintasan" data-geser-lintasan>
+      {rows.map((s) => {
+        const href = withPreview(localePath(locale, `/layanan/${s.slug}`), preview);
+        const alt = s.photoAlt?.trim();
+        return (
+          <li class="panel-layanan" data-geser-panel>
+            {s.photo?.key && alt && (
+              <img
+                class="panel-layanan__foto"
+                src={mediaUrl(s.photo.key, env)}
+                alt={alt}
+                width={s.photo.width ?? undefined}
+                height={s.photo.height ?? undefined}
+                loading="lazy"
+                decoding="async"
+              />
+            )}
+            <div class="panel-layanan__isi kontainer">
+              <h3>{s.title}</h3>
+              {hasContent(s.summary) && <p>{s.summary}</p>}
+              <a class="tombol tombol--putih panel-layanan__tautan" href={href}>
+                {t(locale, "home.services.more")}<span class="sr-only">: {s.title}</span> <Icon name="next" />
+              </a>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+    <div class="geser__kemajuan" aria-hidden="true"><span data-geser-kemajuan></span></div>
   </section>
 )}

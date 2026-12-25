@@ -4,12 +4,17 @@ import type { MediaRef } from "@sbi/core";
 import { mediaUrl, type Locale } from "@sbi/shared";
 import { t } from "../i18n/ui";
 import { hasContent } from "../lib/visibility";
+import Arus from "./Arus.astro";
 import Icon from "./Icon.astro";
-import PhotoFrame from "./PhotoFrame.astro";
 import RiverRibbon from "./RiverRibbon.astro";
 
 export type HeroPhoto = { media: MediaRef; name: string; href?: string };
 
+/**
+ * Cinematic hero (direction.md 15): full-screen fleet photos under a green grade, the title over
+ * them, a two-photo switcher and the river surface at the bottom. Without a photo it stays the
+ * brand-green block with the ribbon. The title and first photo are painted at first paint.
+ */
 interface Props {
   locale: Locale;
   companyName: string;
@@ -33,8 +38,28 @@ const splitAt = lead.search(locale === "id" ? /\s+dalam\s/i : /\s+in\s/i);
 const opening = splitAt < 0 ? lead : lead.slice(0, splitAt);
 const continuation = splitAt < 0 ? "" : lead.slice(splitAt).trimStart();
 ---
-<section class:list={["hero permukaan-brand", { "hero--foto": first }]} aria-labelledby="hero-judul">
-  <RiverRibbon id="hero-pita" intro />
+<section class:list={["hero", first ? "hero--sinema permukaan-dalam" : "permukaan-brand"]} aria-labelledby="hero-judul">
+  {first ? (
+    <>
+      <div class="hero__panggung">
+        {photos.map((photo, i) => (
+          <div class="hero__foto">
+            <img
+              class="hero__gambar"
+              src={mediaUrl(photo.media.key, env)}
+              alt={photo.name}
+              width={photo.media.width ?? undefined}
+              height={photo.media.height ?? undefined}
+              loading="eager"
+              fetchpriority={i === 0 ? "high" : "low"}
+              decoding="async"
+            />
+          </div>
+        ))}
+      </div>
+      <div class="hero__gradasi" aria-hidden="true"></div>
+    </>
+  ) : <RiverRibbon id="hero-pita" intro />}
   <div class="kontainer hero__dalam">
     <div class="hero__isi">
       {title !== companyName && <p class="hero__perusahaan">{companyName}</p>}
@@ -62,17 +87,7 @@ const continuation = splitAt < 0 ? "" : lead.slice(splitAt).trimStart();
     </div>
     {first && (
       <fieldset class="hero__armada">
-        <legend class="hero__label-armada">{t(locale, "home.fleet")}</legend>
-        <div class="hero__panggung">
-          {photos.map((photo) => {
-            const Slide = photo.href ? "a" : "div";
-            return (
-              <Slide href={photo.href} class="hero__foto">
-                <PhotoFrame media={photo.media} alt={photo.name} preset="standar" eager motion={false} />
-              </Slide>
-            );
-          })}
-        </div>
+        <legend class="sr-only">{t(locale, "home.fleet")}</legend>
         {second ? (
           <div class="hero__pemilih">
             {photos.map((photo, i) => (
@@ -84,7 +99,19 @@ const continuation = splitAt < 0 ? "" : lead.slice(splitAt).trimStart();
             ))}
           </div>
         ) : <p class="hero__nama-armada">{first.name}</p>}
+        <p class="hero__rincian">
+          {photos.map((photo) => (
+            <span>
+              {photo.href && (
+                <a class="tautan" href={photo.href}>
+                  {t(locale, "home.services.more")}<span class="sr-only">: {photo.name}</span>
+                </a>
+              )}
+            </span>
+          ))}
+        </p>
       </fieldset>
     )}
   </div>
+  {first && <Arus tujuan="gelap" />}
 </section>

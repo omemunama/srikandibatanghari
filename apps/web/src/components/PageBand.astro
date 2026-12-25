@@ -1,9 +1,14 @@
 ---
+import { env } from "cloudflare:workers";
+import type { MediaRef } from "@sbi/core";
+import { mediaUrl } from "@sbi/shared";
+import Arus from "./Arus.astro";
 import RiverRibbon from "./RiverRibbon.astro";
 
 /**
- * Title band of an inner page (direction.md 5.2-5.6): brand surface, the h1, an optional short
- * lead and breadcrumb, and a small static river ribbon. Not a big hero; never animated.
+ * Title band of an inner page (direction.md 5.2-5.6 and 15): the h1, an optional short lead and
+ * breadcrumb, over a graded photo when the page has one (else brand green with the ribbon), closed
+ * by the river surface.
  */
 interface Props {
   title: string;
@@ -14,12 +19,18 @@ interface Props {
   breadcrumbLabel?: string;
   /** Shorter band with room for a photo that overlaps its lower edge (service detail). */
   overlap?: boolean;
+  /** Decorative background photo. */
+  photo?: MediaRef | null;
+  /** Surface of the section below the band. */
+  tujuan?: "kapur" | "gelap";
 }
 
-const { title, lead, note, breadcrumb, breadcrumbLabel, overlap = false } = Astro.props;
+const { title, lead, note, breadcrumb, breadcrumbLabel, overlap = false, photo, tujuan = "kapur" } = Astro.props;
 ---
-<section class:list={["pita-judul permukaan-brand", { "pita-judul--tumpang": overlap }]} aria-labelledby="halaman-judul">
-  <RiverRibbon id="pita-judul-pita" class="pita-judul__pita" />
+<section class:list={["pita-judul", photo?.key ? "pita-judul--foto permukaan-dalam" : "permukaan-brand", { "pita-judul--tumpang": overlap }]} aria-labelledby="halaman-judul">
+  {photo?.key ? (
+    <img class="pita-judul__foto" src={mediaUrl(photo.key, env)} alt="" width={photo.width ?? undefined} height={photo.height ?? undefined} fetchpriority="high" decoding="async" />
+  ) : <RiverRibbon id="pita-judul-pita" class="pita-judul__pita" />}
   <div class="kontainer pita-judul__isi">
     {breadcrumb && breadcrumb.length > 0 && (
       <nav class="remah" aria-label={breadcrumbLabel}>
@@ -34,4 +45,5 @@ const { title, lead, note, breadcrumb, breadcrumbLabel, overlap = false } = Astr
     {lead && <p class="lead pita-judul__lead">{lead}</p>}
     {note && <p class="pita-judul__catatan">{note}</p>}
   </div>
+  {!overlap && <Arus tujuan={tujuan} />}
 </section>

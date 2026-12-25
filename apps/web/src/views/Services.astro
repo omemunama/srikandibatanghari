@@ -23,7 +23,7 @@ const preview = Astro.locals.preview === true;
 const services = data.services.filter((s) => hasContent(s.title));
 ---
 <Page locale={locale} title={t(locale, "page.services")} path="/layanan" shell={data}>
-  <PageBand title={t(locale, "page.services")} lead={t(locale, "home.services.intro")} />
+  <PageBand title={t(locale, "page.services")} lead={t(locale, "home.services.intro")} photo={services.find((s) => s.photo?.key)?.photo} />
   <section class="bagian permukaan-kapur" aria-labelledby="halaman-judul">
     <ul class="kontainer blok-layanan__daftar">
       {services.map((s) => {

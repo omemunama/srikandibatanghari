@@ -28,7 +28,7 @@ const grouped = groups.length > 1;
 const whatsapp = data.settings?.whatsapp ?? null;
 ---
 <Page locale={locale} title={t(locale, "page.fleet")} path="/armada" shell={data}>
-  <PageBand title={t(locale, "page.fleet")} />
+  <PageBand title={t(locale, "page.fleet")} photo={items.find((f) => f.photo?.key)?.photo} />
   <section class="bagian permukaan-kapur armada-halaman" aria-labelledby="halaman-judul">
     <div class="kontainer">
       {grouped ? (

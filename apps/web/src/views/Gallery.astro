@@ -33,7 +33,7 @@ const label = (cat: string) => t(locale, cat === "office" ? "gallery.office" : "
 const EAGER = 3;
 ---
 <Page locale={locale} title={t(locale, "page.gallery")} path="/galeri" shell={data}>
-  <PageBand title={t(locale, "page.gallery")} />
+  <PageBand title={t(locale, "page.gallery")} photo={model.cells[0]?.item.media} />
   <section class="bagian permukaan-kapur galeri-halaman" aria-labelledby="halaman-judul" data-galeri>
     <div class="kontainer">
       {model.showFilter && (

@@ -583,3 +583,17 @@ Halaman dalam (Tentang Kami, Layanan dan detailnya, Armada, Galeri, Kontak) diba
 5. **Detail layanan:** pesan awal WhatsApp menyebut judul layanan: "Halo PT Srikandi Batanghari Indonesia, saya ingin bertanya tentang layanan {judul}." / "Hello PT Srikandi Batanghari Indonesia, I would like to ask about your {title} service." Tombol di panel tanya berwarna hijau (permukaan `kapur`).
 6. **Kontak:** tanpa band penutup (akan mengulang dua tombol yang sudah besar di halaman) dan tanpa bar kontak ponsel (bagian 5.6). Telepon ditampilkan sebagai teks (kontak hanya WhatsApp dan email).
 7. **Jangkar pratinjau admin:** bagian Beranda kini ber-`id` `layanan`, `industri`, `armada`, `area-layanan`, `klien` (cocok dengan `kindMeta` admin). Saat pratinjau admin terverifikasi, semua tautan internal membawa `?preview=1` (`withPreview`), sehingga admin dapat berpindah halaman tanpa keluar dari pratinjau.
+
+## 16. Arah sinematik (keputusan pemilik, 2026-12-25)
+
+Pemilik menilai tampilan terlalu datar dan memilih arah "sinematik" (acuan rasa: bts.id). Warna dan font tetap. Bagian ini menggantikan aturan yang bertentangan di bagian 3, 4, 5.1, 7, dan 8.
+
+1. **Hero:** setinggi layar, foto armada penuh dengan gradasi hijau dan gerak kamera pelan, pergantian dua foto, dan permukaan sungai bergerak di tepi bawah. Foto sumber paling lebar 1265 px; gradasi dan grain menutupi kelembutannya. Foto yang lebih besar akan membuatnya jauh lebih tajam.
+2. **Angka:** unit per jenis armada, jumlah area, dan jumlah klien, dihitung dari data terbit. Tidak ada angka lain.
+3. **Layanan:** satu panel layar penuh per layanan. Mulai 1024 px (tinggi minimal 660 px) bagian ini dikunci dan panel bergeser ke samping mengikuti scroll. Di ponsel, tanpa JS, atau dengan gerak dikurangi, panel ditumpuk biasa.
+4. **Armada (Beranda):** foto sampai tepi layar, selang-seling, angka unit besar.
+5. **Industri:** permukaan hijau, ikon di dalam cincin putus-putus yang berputar pelan. Bila field ikon kosong, ikon diambil dari kata pada nama industri.
+6. **Halaman dalam:** pita judul memakai foto halaman itu bila ada, ditutup permukaan sungai. Semua pita judul (kecuali detail layanan) tingginya sama, mengikuti pita Kontak (28rem di desktop, 21,25rem di bawah 1024 px), dengan judul di posisi yang sama.
+7. **Dihapus:** garis rel di sisi kiri (A2 lama) dan pita di band penutup.
+8. **Header:** selalu tampil (tidak lagi bersembunyi saat scroll ke bawah). Setelah 64 px latarnya terang tembus pandang dengan blur, teksnya tinta.
+9. **Tetap berlaku:** CSP ketat, `prefers-reduced-motion` mematikan semua gerak, judul hero tidak pernah disembunyikan, isi terlihat tanpa JS.

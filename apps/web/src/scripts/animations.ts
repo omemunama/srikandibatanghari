@@ -9,15 +9,16 @@
  * Inventory (direction.md 8.2), each with its reduced-motion branch:
  *   A1  hero entrance, first load only: the river ribbon draws itself while CSS moves the
  *       visible text and photos into place. Reduced: the entire hero is static.
- *   A2  section rail, scrubbed, >= 1024 px.            Reduced: full line and dot.
+ *   A2  services pinned, panels move sideways, >= 1024. Reduced: panels stacked.
  *   A3  photo reveal (clip, scale, caption strip).      Reduced: visible.
  *   A4  photo parallax inside the frame, >= 768 px.     Reduced: off.
  *   A5  fleet spec rules.                               Reduced: visible.
  *   A6  service-area diagram.                           Reduced: visible.
  *   A7  page curtain on client-side navigation.         Reduced: no curtain.
- *   A8  header: solid after 64 px, hides on scroll down. Reduced: colour change only, never hides.
+ *   A8  header: always on screen, frosted after 64 px.    Reduced: instant.
  *   A9  mobile menu panel.                              Reduced: panel appears at once.
  *   A10 gallery lightbox: scripts/lightbox.ts, loaded by the gallery page only. Reduced: instant.
+ *   A12 numbers count up once when scrolled into view.  Reduced: final numbers.
  *   A11 micro-interactions: CSS only (global.css); reduced motion zeroes their durations.
  *
  * Lifecycle with Astro's <ClientRouter />: everything page-bound is set up on `astro:page-load`
@@ -131,7 +132,7 @@ function setupFleetRotation(signal: AbortSignal) {
   const panel = document.querySelector<HTMLElement>(".hero__armada");
   if (!panel) return;
   const choices = Array.from(panel.querySelectorAll<HTMLInputElement>('input[name="hero-armada"]'));
-  const stage = panel.querySelector<HTMLElement>(".hero__panggung");
+  const stage = document.querySelector<HTMLElement>(".hero .hero__panggung");
   if (!stage || choices.length < 2) return;
   const slides = stage.querySelectorAll<HTMLElement>(".hero__foto");
 
@@ -140,7 +141,6 @@ function setupFleetRotation(signal: AbortSignal) {
   let focused = panel.contains(document.activeElement);
   let timer: number;
   let start: { id: number; x: number; y: number } | null = null;
-  let swiped = false;
 
   function advance(direction: number) {
     const current = choices.findIndex((choice) => choice.checked);
@@ -151,8 +151,15 @@ function setupFleetRotation(signal: AbortSignal) {
 
   function schedule() {
     window.clearInterval(timer);
-    if (start || hovered || focused || reduced.matches || document.hidden) return;
-    timer = window.setInterval(() => advance(1), 5000);
+    const running = !(start || hovered || focused || reduced.matches || document.hidden);
+    // The progress bar under the active choice runs only while the timer does.
+    panel!.classList.remove("is-berputar");
+    if (!running) return;
+    void panel!.offsetWidth; // restart the CSS animation together with the timer
+    panel!.classList.add("is-berputar");
+    timer = window.setInterval(() => {
+      advance(1);
+    }, 6000);
   }
 
   stage.addEventListener("dragstart", (event) => event.preventDefault(), { signal });
@@ -160,9 +167,7 @@ function setupFleetRotation(signal: AbortSignal) {
     if (!event.isPrimary || event.button !== 0) return;
     const slide = (event.target as Element).closest(".hero__foto");
     if (!slide) return;
-    swiped = false;
     start = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    // Capture on the slide so a tap still activates its native service link.
     slide.setPointerCapture(event.pointerId);
     schedule();
   }, { signal });
@@ -171,13 +176,12 @@ function setupFleetRotation(signal: AbortSignal) {
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     start = null;
-    swiped = Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.25;
-    if (swiped) {
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.25) {
       const direction = dx < 0 ? 1 : -1;
       const slide = advance(direction);
       if (!reduced.matches) {
-        slide?.animate([{ transform: `translateX(${direction * 30}%)` }, { transform: "none" }], {
-          duration: 280, easing: EASE_KELUAR,
+        slide?.animate([{ transform: `translateX(${direction * 6}%)` }, { transform: "none" }], {
+          duration: 420, easing: EASE_KELUAR,
         });
       }
     }
@@ -188,13 +192,6 @@ function setupFleetRotation(signal: AbortSignal) {
     start = null;
     schedule();
   }, { signal });
-  stage.addEventListener("click", (event) => {
-    if (swiped && event.detail > 0) {
-      event.preventDefault();
-      event.stopPropagation();
-      swiped = false;
-    }
-  }, { signal, capture: true });
   panel.addEventListener("change", schedule, { signal });
   panel.addEventListener("pointerenter", (event) => {
     hovered = event.pointerType !== "touch";
@@ -232,9 +229,10 @@ function setupMotion(m: Motion, playIntro: boolean): () => void {
       reduce: "(prefers-reduced-motion: reduce)",
       wide: "(min-width: 1024px)",
       tablet: "(min-width: 768px)",
+      tall: "(min-height: 660px)",
     },
     (context) => {
-      const { motion, wide, tablet } = context.conditions as Record<string, boolean>;
+      const { motion, wide, tablet, tall } = context.conditions as Record<string, boolean>;
       if (!motion) {
         // Reduced motion: no animation at all; matchMedia already reverted any motion state.
         introDone();
@@ -261,26 +259,12 @@ function setupMotion(m: Motion, playIntro: boolean): () => void {
         });
       }
 
-      // A2 rail
-      if (wide) {
-        for (const section of document.querySelectorAll<HTMLElement>("[data-alur]")) {
-          const line = section.querySelector(".rel__garis");
-          const dot = section.querySelector(".rel__titik");
-          if (!line) continue;
-          gsap.fromTo(
-            line,
-            { scaleY: 0 },
-            { scaleY: 1, ease: "none", scrollTrigger: { trigger: section, start: "top 70%", end: "bottom 40%", scrub: 0.5 } },
-          );
-          if (dot) {
-            gsap.fromTo(
-              dot,
-              { scale: 0 },
-              { scale: 1, duration: 0.4, ease: "back.out(2)", scrollTrigger: { trigger: section, start: "top 70%", once: true } },
-            );
-          }
-        }
-      }
+      // A2 services. Created before the triggers further down the page: its pin adds height that
+      // their positions depend on.
+      const undoGeser = wide && tall ? pinServices(m) : null;
+
+      // A12 numbers
+      const undoHitung = countUp(m);
 
       // A3 reveal + A4 parallax (photos outside the hero bridge; the bridge is part of A1)
       for (const plate of document.querySelectorAll<HTMLElement>("[data-plat]")) {
@@ -326,6 +310,8 @@ function setupMotion(m: Motion, playIntro: boolean): () => void {
 
       return () => {
         imgs.forEach((i) => i.removeEventListener("load", onImg));
+        undoGeser?.();
+        undoHitung();
         stopLenis(gsap);
       };
     },
@@ -359,6 +345,89 @@ function setupMotion(m: Motion, playIntro: boolean): () => void {
       g.to(paths, { strokeDashoffset: 0, duration: 1.8, ease: "power2.inOut" });
     }, introDone);
   }
+}
+
+/**
+ * A2. Pins the services section and moves its full-screen panels sideways with the scroll. Keyboard
+ * focus on an off-screen panel scrolls the page to that panel. Returns its own cleanup.
+ */
+function pinServices(m: Motion): (() => void) | null {
+  const { gsap } = m;
+  const section = document.querySelector<HTMLElement>("[data-geser]");
+  const track = section?.querySelector<HTMLElement>("[data-geser-lintasan]");
+  const panels = [...(section?.querySelectorAll<HTMLElement>("[data-geser-panel]") ?? [])];
+  if (!section || !track || panels.length < 2) return null;
+  const steps = panels.length - 1;
+  const bar = section.querySelector("[data-geser-kemajuan]");
+  section.classList.add("is-geser");
+
+  const move = gsap.to(track, {
+    xPercent: -100 * steps,
+    ease: "none",
+    scrollTrigger: {
+      trigger: section,
+      start: "top top",
+      end: () => `+=${section.clientWidth * steps}`,
+      pin: true,
+      scrub: true,
+      invalidateOnRefresh: true,
+    },
+  });
+  if (bar) {
+    gsap.fromTo(
+      bar,
+      { scaleX: 1 / panels.length },
+      { scaleX: 1, ease: "none", scrollTrigger: { start: () => move.scrollTrigger!.start, end: () => move.scrollTrigger!.end, scrub: true } },
+    );
+  }
+  // Each photo drifts against the travel direction while its panel crosses the screen.
+  panels.forEach((panel, i) => {
+    const photo = panel.querySelector(".panel-layanan__foto");
+    if (!photo || i === 0) return;
+    gsap.fromTo(
+      photo,
+      { xPercent: -8 },
+      { xPercent: 0, ease: "none", scrollTrigger: { trigger: panel, containerAnimation: move, start: "left right", end: "left left", scrub: true } },
+    );
+  });
+
+  const onFocus = (event: FocusEvent) => {
+    const i = panels.findIndex((panel) => panel.contains(event.target as Node));
+    const trigger = move.scrollTrigger;
+    if (i < 0 || !trigger || !(event.target as Element).matches(":focus-visible")) return;
+    const y = trigger.start + ((trigger.end - trigger.start) * i) / steps;
+    if (lenis) lenis.scrollTo(y, { immediate: true });
+    else window.scrollTo(0, y);
+  };
+  section.addEventListener("focusin", onFocus);
+
+  return () => {
+    section.removeEventListener("focusin", onFocus);
+    section.classList.remove("is-geser");
+  };
+}
+
+/** A12. Numbers below the fold start at zero and count up once; the HTML already holds the value. */
+function countUp(m: Motion): () => void {
+  const pending: [HTMLElement, string][] = [];
+  for (const el of document.querySelectorAll<HTMLElement>("[data-hitung]")) {
+    const text = el.textContent ?? "";
+    const target = Number(text);
+    if (!(target > 1) || el.getBoundingClientRect().top < window.innerHeight) continue;
+    pending.push([el, text]);
+    el.textContent = "0";
+    const state = { value: 0 };
+    m.gsap.to(state, {
+      value: target,
+      duration: 1.6,
+      ease: "power2.out",
+      onUpdate: () => {
+        el.textContent = String(Math.round(state.value));
+      },
+      scrollTrigger: { trigger: el, start: "top 90%", once: true },
+    });
+  }
+  return () => pending.forEach(([el, text]) => (el.textContent = text));
 }
 
 /** Parallax only where the photo is shown well below its natural width (direction.md 3.4 rule 2). */
@@ -472,16 +541,10 @@ function curtainOut() {
 function setupHeader(signal: AbortSignal) {
   const header = document.querySelector<HTMLElement>("[data-kop]");
   if (!header) return;
-  let lastY = window.scrollY;
   let ticking = false;
   const update = () => {
     ticking = false;
-    const y = window.scrollY;
-    header.classList.toggle("is-padat", y > 64);
-    const hide = motionOk() && y > 160 && y > lastY && !header.contains(document.activeElement) && !root.classList.contains("menu-terbuka");
-    if (y < lastY || y <= 160) header.classList.remove("is-sembunyi");
-    else if (hide) header.classList.add("is-sembunyi");
-    lastY = y;
+    header.classList.toggle("is-padat", window.scrollY > 64);
   };
   window.addEventListener(
     "scroll",
@@ -493,7 +556,6 @@ function setupHeader(signal: AbortSignal) {
     },
     { passive: true, signal },
   );
-  header.addEventListener("focusin", () => header.classList.remove("is-sembunyi"), { signal });
   update();
 }
 

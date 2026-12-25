@@ -8,8 +8,8 @@ import { hasContent } from "../lib/visibility";
 import FleetPlate from "./FleetPlate.astro";
 
 /**
- * Fleet on the home page (direction.md 5.1 #4 and 5.4), dark surface. One plate per published
- * item, photo and info alternating sides.
+ * Fleet on the home page (direction.md 5.1 #4 and 5.4), dark surface. One wide stage per
+ * published item (direction.md 15): the photo runs to the screen edge, sides alternate.
  */
 interface Props {
   locale: Locale;
@@ -24,17 +24,18 @@ const compact = items.length > 6;
 const all = withPreview(localePath(locale, "/armada"), Astro.locals.preview === true);
 ---
 {hasContent(items) && (
-  <section id="armada" class="bagian permukaan-gelap" aria-labelledby="armada-judul" data-alur>
-    <div class="rel" aria-hidden="true"><span class="rel__garis"></span><span class="rel__titik"></span></div>
+  <section id="armada" class="bagian permukaan-gelap armada-panggung" aria-labelledby="armada-judul">
     <div class="kontainer">
       <h2 id="armada-judul" class="judul-bagian">{t(locale, "home.fleet")}</h2>
-      <ul class="armada__daftar">
+    </div>
+    <ul class="armada__daftar">
         {items.map((f) => (
           <li>
             <FleetPlate locale={locale} item={f} whatsapp={whatsapp} compact={compact} />
           </li>
         ))}
-      </ul>
+    </ul>
+    <div class="kontainer">
       <p class="armada__semua">
         <a class="tautan" href={all}>{t(locale, "home.fleet.all")}</a>
       </p>

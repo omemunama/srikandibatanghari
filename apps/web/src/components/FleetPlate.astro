@@ -46,7 +46,7 @@ const ask = whatsappLink(whatsapp, t(locale, "home.fleet.message", { name: f.nam
     <Heading class="plat-armada__nama">{f.name}</Heading>
     {f.quantity !== null && f.quantity > 0 && (
       <p class="plat-armada__jumlah">
-        <span class="plat-armada__angka">{f.quantity}</span>
+        <span class="plat-armada__angka" data-hitung>{f.quantity}</span>
         <span class="plat-armada__satuan">{unit(f.quantity)}</span>
       </p>
     )}

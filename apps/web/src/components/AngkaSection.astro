@@ -1,0 +1,42 @@
+---
+import type { AreaView, ClientView, FleetView } from "@sbi/core";
+import { fleetCategories, type Locale } from "@sbi/shared";
+import { t, type UiKey } from "../i18n/ui";
+import { hasContent } from "../lib/visibility";
+
+/**
+ * Numbers band under the hero (direction.md 15). Every figure is counted from published data
+ * (units per fleet category, service areas, clients); a figure of zero is left out. The final
+ * value is in the HTML, scripts/animations.ts only counts up to it.
+ */
+interface Props {
+  locale: Locale;
+  fleet: FleetView[];
+  areas: AreaView[];
+  clients: ClientView[];
+}
+
+const { locale, fleet, areas, clients } = Astro.props;
+const figures = [
+  ...fleetCategories.map((category) => ({
+    value: fleet
+      .filter((f) => f.category === category && hasContent(f.name))
+      .reduce((sum, f) => sum + Math.max(0, f.quantity ?? 0), 0),
+    label: t(locale, `fleet.${category}` as UiKey),
+  })),
+  { value: areas.filter((a) => hasContent(a.name)).length, label: t(locale, "home.areas") },
+  { value: clients.filter((c) => hasContent(c.name)).length, label: t(locale, "home.clients") },
+].filter((f) => f.value > 0);
+---
+{figures.length > 1 && (
+  <div class="angka permukaan-gelap">
+    <dl class="kontainer angka__daftar">
+      {figures.map((f) => (
+        <div class="angka__butir">
+          <dt>{f.label}</dt>
+          <dd data-hitung>{f.value}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+)}

@@ -1,0 +1,28 @@
+---
+/**
+ * The river surface: three wave layers that drift sideways and close a dark or green block into the
+ * next section (direction.md 15). Decorative. Each layer is its own <svg> twice the block width, so
+ * only a compositor transform moves it; reduced motion leaves it still.
+ */
+interface Props {
+  /** Colour of the section below, which the front wave is filled with. */
+  tujuan?: "kapur" | "gelap" | "dalam";
+}
+
+const { tujuan = "kapur" } = Astro.props;
+// Period 720 units on a 2880 wide box: shifting by half (1440) lands on an identical frame.
+const wave = (y: number, c: number) => `M0 ${y}q180 ${c} 360 0t360 0 360 0 360 0 360 0 360 0 360 0 360 0`;
+const layers = [
+  { name: "belakang", line: wave(44, -56) },
+  { name: "tengah", line: wave(62, 44) },
+  { name: "depan", line: wave(84, -36) },
+];
+---
+<div class:list={["arus", `arus--${tujuan}`]} aria-hidden="true">
+  {layers.map((l) => (
+    <svg class:list={["arus__lapis", `arus__lapis--${l.name}`]} viewBox="0 0 2880 120" preserveAspectRatio="none" focusable="false">
+      <path class="arus__isi" d={`${l.line}V120H0Z`} />
+      {l.name === "tengah" && <path class="arus__garis" d={l.line} fill="none" />}
+    </svg>
+  ))}
+</div>

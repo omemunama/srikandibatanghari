@@ -2,10 +2,12 @@
 import type { IndustryView } from "@sbi/core";
 import type { Locale } from "@sbi/shared";
 import { t } from "../i18n/ui";
+import { iconFor } from "../lib/icons";
 import { hasContent } from "../lib/visibility";
 import Icon from "./Icon.astro";
 
-/** Industries (direction.md 5.1 #3): one row of columns split by thin rules; stacked below 1024 px. */
+/** Industries (direction.md 5.1 #3): centred columns on brand green, each icon inside a
+ * slowly turning dashed ring (direction.md 15); stacked below 1024 px. */
 interface Props {
   locale: Locale;
   industries: IndustryView[];
@@ -15,14 +17,15 @@ const { locale, industries } = Astro.props;
 const items = industries.filter((i) => hasContent(i.name));
 ---
 {hasContent(items) && (
-  <section id="industri" class="bagian permukaan-kapur-2" aria-labelledby="industri-judul" data-alur>
-    <div class="rel" aria-hidden="true"><span class="rel__garis"></span><span class="rel__titik"></span></div>
+  <section id="industri" class="bagian permukaan-brand industri" aria-labelledby="industri-judul">
     <div class="kontainer">
       <h2 id="industri-judul" class="judul-bagian">{t(locale, "home.industries")}</h2>
       <ul class="industri__daftar">
         {items.map((i) => (
           <li>
-            <Icon name={i.icon} class="industri__ikon" />
+            {iconFor(i.icon, i.name) && (
+              <span class="industri__cincin"><Icon name={iconFor(i.icon, i.name)} class="industri__ikon" /></span>
+            )}
             <h3>{i.name}</h3>
             {hasContent(i.description) && <p>{i.description}</p>}
           </li>

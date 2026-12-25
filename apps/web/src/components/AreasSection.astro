@@ -13,7 +13,7 @@ import { hasContent } from "../lib/visibility";
 interface Props {
   locale: Locale;
   areas: AreaView[];
-  /** A6 diagram animation and the section rail; off on the Kontak page (direction.md 5.6). */
+  /** A6 diagram animation and pulsing dots; off on the Kontak page (direction.md 5.6). */
   animate?: boolean;
   surface?: "kapur" | "kapur-2";
 }
@@ -23,8 +23,7 @@ const on = (flag: boolean) => (flag ? "" : undefined);
 const items = areas.filter((a) => hasContent(a.name));
 ---
 {hasContent(items) && (
-  <section id="area-layanan" class={`bagian permukaan-${surface}`} aria-labelledby="area-judul" data-alur={on(animate)}>
-    {animate && <div class="rel" aria-hidden="true"><span class="rel__garis"></span><span class="rel__titik"></span></div>}
+  <section id="area-layanan" class={`bagian permukaan-${surface} area`} aria-labelledby="area-judul">
     <div class="kontainer">
       <h2 id="area-judul" class="judul-bagian">{t(locale, "home.areas")}</h2>
       <ul class="alur" data-alur-diagram={on(animate)}>
