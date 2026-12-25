@@ -12,6 +12,9 @@ import { visibleNavItems, type NavPresence } from "./nav";
 /** Used when Settings has no company name yet. Same fallback as the page layouts. */
 export const DEFAULT_COMPANY_NAME = "PT Srikandi Batanghari Indonesia";
 
+/** The shorter names people type into a search box; search engines read them as the same company. */
+const ALTERNATE_NAMES = ["Srikandi Batanghari Indonesia", "Srikandi Batanghari"];
+
 /** Production apex. `www` is redirected to it at the edge, so only the apex is ever indexed. */
 export const PRODUCTION_HOST = "srikandibatanghari.co.id";
 
@@ -169,6 +172,7 @@ export function organizationJsonLd(s: SettingsView | null, origin: string, extra
     "@context": "https://schema.org",
     "@type": "Organization",
     name: trimmed(s?.companyName) || DEFAULT_COMPANY_NAME,
+    alternateName: ALTERNATE_NAMES,
     url: `${base}/`,
     logo: trimmed(extra.logoUrl) ? absoluteUrl(base, trimmed(extra.logoUrl)) : "",
     description: trimmed(s?.seoDescription),

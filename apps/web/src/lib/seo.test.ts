@@ -204,6 +204,13 @@ describe("organizationJsonLd", () => {
     expect(ld.logo).toBe(`${ORIGIN}/brand/logo.png`);
   });
 
+  it("also names the company the way people search for it, without PT or Indonesia", () => {
+    const ld = organizationJsonLd(settings, ORIGIN);
+    expect(ld.alternateName).toEqual(["Srikandi Batanghari Indonesia", "Srikandi Batanghari"]);
+    // Still there with no Settings yet (the name then falls back to the default).
+    expect(organizationJsonLd(null, ORIGIN).alternateName).toEqual(["Srikandi Batanghari Indonesia", "Srikandi Batanghari"]);
+  });
+
   it("makes a root-relative logo URL absolute", () => {
     const ld = organizationJsonLd(settings, ORIGIN, { logoUrl: "/api/dev-media/media/2026/logo.png" }) as Record<string, unknown>;
     expect(ld.logo).toBe(`${ORIGIN}/api/dev-media/media/2026/logo.png`);
@@ -226,7 +233,7 @@ describe("organizationJsonLd", () => {
   it("omits every field that is empty and invents nothing", () => {
     const empty = { ...settings, companyName: null, phone: " ", whatsapp: "abc", email: "not-an-email", address: null, socialLinks: null, tagline: null, seoDescription: null };
     const ld = organizationJsonLd(empty, ORIGIN) as Record<string, unknown>;
-    expect(Object.keys(ld).sort()).toEqual(["@context", "@type", "name", "url"]);
+    expect(Object.keys(ld).sort()).toEqual(["@context", "@type", "alternateName", "name", "url"]);
     expect(ld.name).toBe("PT Srikandi Batanghari Indonesia");
     for (const k of ["foundingDate", "telephone", "address", "email", "contactPoint", "sameAs", "areaServed", "logo"]) expect(ld).not.toHaveProperty(k);
   });
