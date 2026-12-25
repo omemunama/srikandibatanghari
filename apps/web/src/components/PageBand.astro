@@ -26,11 +26,21 @@ interface Props {
 }
 
 const { title, lead, note, breadcrumb, breadcrumbLabel, overlap = false, photo, tujuan = "kapur" } = Astro.props;
+const jalan = "M480 100C396 88 330 140 352 196S372 268 286 282S164 300 168 380V520";
 ---
 <section class:list={["pita-judul", photo?.key ? "pita-judul--foto permukaan-dalam" : "permukaan-brand", { "pita-judul--tumpang": overlap }]} aria-labelledby="halaman-judul">
   {photo?.key ? (
     <img class="pita-judul__foto" src={mediaUrl(photo.key, env)} alt="" width={photo.width ?? undefined} height={photo.height ?? undefined} fetchpriority="high" decoding="async" />
-  ) : <RiverRibbon id="pita-judul-pita" class="pita-judul__pita" />}
+  ) : (
+    <>
+      <RiverRibbon id="pita-judul-pita" class="pita-judul__pita" />
+      {/* Below 1024 px: its own route, both ends off screen (right edge, under the waves). */}
+      <svg class="pita-judul__jalan" viewBox="0 0 390 340" preserveAspectRatio="xMaxYMid meet" aria-hidden="true" focusable="false">
+        <path d={jalan} fill="none" stroke="#006A41" stroke-width="64" />
+        <path d={jalan} fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-opacity="0.75" stroke-linecap="round" stroke-dasharray="1 11" />
+      </svg>
+    </>
+  )}
   <div class="kontainer pita-judul__isi">
     {breadcrumb && breadcrumb.length > 0 && (
       <nav class="remah" aria-label={breadcrumbLabel}>

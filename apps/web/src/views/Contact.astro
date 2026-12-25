@@ -26,6 +26,8 @@ const tagline = settings?.tagline?.trim();
 const links = contactLinks({ whatsapp: settings?.whatsapp ?? null, email: settings?.email ?? null }, locale);
 const waText = links.whatsapp ? displayWhatsApp(settings?.whatsapp ?? null) : null;
 const email = links.mailto ? links.mailto.slice("mailto:".length) : null;
+// A long address wraps before the "@" instead of in the middle of a word.
+const at = email?.lastIndexOf("@") ?? -1;
 const phone = settings?.phone?.trim();
 const address = settings?.address?.trim();
 ---
@@ -47,7 +49,7 @@ const address = settings?.address?.trim();
         {links.mailto && email && (
           <li class="plat-kontak">
             <h2 class="spec plat-kontak__jenis">{t(locale, "contact.email")}</h2>
-            <p class="plat-kontak__nilai plat-kontak__nilai--email">{email}</p>
+            <p class="plat-kontak__nilai plat-kontak__nilai--email">{email.slice(0, at)}<wbr />{email.slice(at)}</p>
             <a class="tombol tombol--hijau" href={links.mailto}>
               <Icon name="mail" />
               {t(locale, "cta.email")}

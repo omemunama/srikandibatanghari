@@ -469,6 +469,22 @@
   .kop__aksi {
     gap: var(--space-2);
   }
+  /* Very small phones: smaller logo and tighter gaps so the menu button stays on screen. The button
+     keeps its 48 px target and reaches into the gutter, so only its icon lines up with the edge. */
+  @media (max-width: 359px) {
+    .kop__dalam {
+      gap: var(--space-3);
+    }
+    .logo__gambar {
+      width: 140px;
+    }
+    .kop__aksi {
+      gap: 4px;
+    }
+    .kop__menu {
+      margin-right: -12px;
+    }
+  }
   @media (max-width: 479px) {
     .kop__menu span {
       position: absolute;
@@ -1729,6 +1745,24 @@
     width: auto;
     height: auto;
   }
+  /* The wide ribbon is cut off on narrow screens, which get the route drawn for them. */
+  .pita-judul__jalan {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  @media (width < 1024px) {
+    .pita-judul__pita {
+      display: none;
+    }
+  }
+  @media (width >= 1024px) {
+    .pita-judul__jalan {
+      display: none;
+    }
+  }
   .pita-judul__isi {
     position: relative;
     z-index: 2;
@@ -2341,6 +2375,10 @@
     line-height: 1.2;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
+  }
+  /* Small enough that the part before the "@" fits on one line down to 320 px wide. */
+  .plat-kontak__nilai--email {
+    font-size: min(var(--t-h3), 5.7vw);
   }
   .plat-kontak .tombol {
     margin-top: var(--space-2);
