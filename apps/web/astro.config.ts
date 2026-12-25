@@ -1,6 +1,7 @@
 import { defineConfig } from "astro/config";
 import cloudflare from "@astrojs/cloudflare";
 import tailwindcss from "@tailwindcss/vite";
+import { urlDefaultLocale } from "./src/i18n/url-default";
 
 export default defineConfig({
   output: "server",
@@ -17,11 +18,11 @@ export default defineConfig({
     define: { __PUBLIC_CACHE_BUILD__: JSON.stringify(Date.now().toString(36)) },
     build: { assetsInlineLimit: 0 },
   },
-  // Indonesian at /, English at /en/. Keep in sync with src/i18n/locales.ts.
+  // English at /, Indonesian at /id/. Keep `locales` in sync with src/i18n/locales.ts.
   // /admin and /api never reach Astro: routeRequest (src/router.ts) serves them first.
   i18n: {
-    defaultLocale: "id",
-    locales: ["id", "en"],
+    defaultLocale: urlDefaultLocale,
+    locales: ["en", "id"],
     routing: { prefixDefaultLocale: false },
   },
 });
