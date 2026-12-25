@@ -53,9 +53,9 @@ export type Meta = {
 const OG_LOCALE: Record<Locale, string> = { id: "id_ID", en: "en_US" };
 
 /**
- * Meta for one page. The canonical is the page's own URL: the ID page for ID, the `/en/` URL for
- * EN (English is a real translation, not a duplicate). hreflang lists both languages plus an
- * `x-default` pointing at the Indonesian URL. `og:image` falls back page photo -> Settings default
+ * Meta for one page. The canonical is the page's own URL: unprefixed for EN, under `/id` for ID
+ * (two real translations, not duplicates). hreflang lists both languages plus an
+ * `x-default` pointing at the English URL. `og:image` falls back page photo -> Settings default
  * image -> the static brand card.
  */
 export function buildMeta(i: MetaInput): Meta {

@@ -164,7 +164,7 @@ describe("routeRequest security headers", () => {
 
   it("wraps api, admin assets, admin fallback, 404, redirect and astro responses alike", async () => {
     const { call } = setup();
-    for (const path of ["/api/health", "/admin/", "/admin/layanan/3", "/admin/assets/app.js", "/admin/assets/missing.js", "/admin/index.html", "/", "/en/"]) {
+    for (const path of ["/api/health", "/admin/", "/admin/layanan/3", "/admin/assets/app.js", "/admin/assets/missing.js", "/admin/index.html", "/", "/id/"]) {
       const res = await call(path);
       expect(res.headers.get("Content-Security-Policy"), path).toContain("frame-ancestors 'none'");
       expect(res.headers.get("X-Content-Type-Options"), path).toBe("nosniff");
@@ -197,7 +197,7 @@ describe("routeRequest security headers", () => {
     const { call } = setup();
     expect(parse(await call("/admin/")).get("style-src-elem")).toEqual(["'self'", "'unsafe-inline'"]);
     expect(parse(await call("/admin")).get("style-src-elem")).toEqual(["'self'", "'unsafe-inline'"]);
-    for (const path of ["/", "/en/", "/api/health", "/administrator"]) {
+    for (const path of ["/", "/id/", "/api/health", "/administrator"]) {
       const policy = parse(await call(path));
       expect(policy.has("style-src-elem"), path).toBe(false);
       expect(policy.get("style-src"), path).toEqual(["'self'"]);
@@ -206,7 +206,7 @@ describe("routeRequest security headers", () => {
 
   it("is strict unless the entry passes the dev hook: Deps without transformCsp (the built worker) never relaxes", async () => {
     const { call } = setup();
-    for (const path of ["/", "/en/", "/api/health", "/admin/"]) {
+    for (const path of ["/", "/id/", "/api/health", "/admin/"]) {
       const policy = parse(await call(path));
       expect(policy.get("script-src"), path).toEqual(["'self'"]);
       expect(policy.get("connect-src"), path).toEqual(["'self'"]);
@@ -282,7 +282,7 @@ describe("routeRequest host policy", () => {
 
   it("redirects www to the apex 301 without running any handler, and still adds the security headers", async () => {
     const { api, astro, assets, call } = setup();
-    for (const path of ["/layanan?a=1", "/en/", "/api/health", "/admin/layanan/3"]) {
+    for (const path of ["/layanan?a=1", "/id/", "/api/health", "/admin/layanan/3"]) {
       const res = await call(path, WWW);
       expect(res.status, path).toBe(301);
       expect(res.headers.get("Location"), path).toBe(`${APEX}${path}`);
@@ -312,7 +312,7 @@ describe("routeRequest host policy", () => {
 
   it("workers.dev gets X-Robots-Tag noindex on pages, api, admin assets, 404, redirect and 500, next to the security headers", async () => {
     const { astro, call } = setup();
-    for (const path of ["/", "/en/", "/api/health", "/admin/", "/admin/layanan/3", "/admin/assets/missing.js", "/admin/index.html"]) {
+    for (const path of ["/", "/id/", "/api/health", "/admin/", "/admin/layanan/3", "/admin/assets/missing.js", "/admin/index.html"]) {
       const res = await call(path, POC);
       expect(res.headers.get("X-Robots-Tag"), path).toBe("noindex");
       expect(res.headers.get("Content-Security-Policy"), path).toContain("frame-ancestors 'none'");

@@ -4,7 +4,7 @@ import { aboutHasContent } from "../lib/about";
 import { notFoundResponse } from "../lib/preview";
 
 // Read before streaming (see ../index.astro). Nothing to show = 404 (lib/nav.ts rule).
-const data = await Astro.locals.service.getAboutPage("id");
+const data = await Astro.locals.service.getAboutPage("en");
 if (!aboutHasContent(data.about)) return notFoundResponse(Astro.locals.preview);
 ---
-<About locale="id" data={data} />
+<About locale="en" data={data} />

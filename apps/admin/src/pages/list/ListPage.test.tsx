@@ -75,7 +75,7 @@ describe('ListPage', () => {
     renderApp('/layanan')
     await screen.findByText('Sewa Truk')
     const link = within(rowOf('Sewa Truk')).getByRole('link', { name: /^Pratinjau/ })
-    expect(link).toHaveAttribute('href', '/layanan/sewa-truk?preview=1')
+    expect(link).toHaveAttribute('href', '/id/layanan/sewa-truk?preview=1')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link.getAttribute('rel')).toMatch(/noopener/)
     expect(link.getAttribute('rel')).toMatch(/noreferrer/)

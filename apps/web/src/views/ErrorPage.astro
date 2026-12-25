@@ -17,7 +17,7 @@ interface Props {
 }
 
 const { kind } = Astro.props;
-const locale: Locale = Astro.url.pathname === "/en" || Astro.url.pathname.startsWith("/en/") ? "en" : "id";
+const locale: Locale = Astro.url.pathname === "/id" || Astro.url.pathname.startsWith("/id/") ? "id" : "en";
 const title = t(locale, kind === "404" ? "notfound.title" : "error.title");
 const body = t(locale, kind === "404" ? "notfound.body" : "error.body");
 ---

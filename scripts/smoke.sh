@@ -12,7 +12,8 @@
 #   --drafts     fresh seed: all list pages hidden, default service still a draft
 #   --published  live site: all list pages visible, check the published service URLs in the sitemap
 # Checks (expected status):
-#   200  /  /en/  /kontak  /en/kontak  /api/health
+#   200  /  /id/  /kontak  /id/kontak  /api/health
+#   301  /en/  /en/kontak (old English addresses)
 #   404  draft details in both languages, including unauthenticated preview
 #   404  /layanan/<unknown slug>
 #   200  /sitemap.xml (Content-Type application/xml) and /robots.txt (Content-Type text/plain)
@@ -70,10 +71,13 @@ check() {
   fi
 }
 
-for path in / /en/ /kontak /en/kontak /api/health; do
+for path in / /id/ /kontak /id/kontak /api/health; do
   check 200 "$path"
 done
-for prefix in "" /en; do
+for path in /en/ /en/kontak; do
+  check 301 "$path"
+done
+for prefix in "" /id; do
   for path in /layanan /armada /galeri; do
     check "$list_status" "$prefix$path"
   done
@@ -113,7 +117,7 @@ case "$(header_of /robots.txt content-type)" in text/plain*) rc=0 ;; *) rc=1 ;; 
 assert "/robots.txt Content-Type is text/plain" "$rc"
 # Absolute URLs come from APP_ORIGIN, which need not equal the host being probed (workers.dev),
 # so only the shape is checked here.
-{ grep -Eq '<loc>https?://[^/<]+/</loc>' <<<"$sitemap" && grep -Eq '<loc>https?://[^/<]+/en/</loc>' <<<"$sitemap"; } && rc=0 || rc=1
+{ grep -Eq '<loc>https?://[^/<]+/</loc>' <<<"$sitemap" && grep -Eq '<loc>https?://[^/<]+/id/</loc>' <<<"$sitemap"; } && rc=0 || rc=1
 assert "/sitemap.xml lists the home page in id and en" "$rc"
 if [[ -n "$draft_slug" ]]; then
   [[ "$sitemap" != *"/layanan/$draft_slug</loc>"* && "$sitemap" != *"/layanan/$draft_slug\""* ]] && rc=0 || rc=1
@@ -129,9 +133,9 @@ else
   while IFS= read -r slug; do
     [[ -n "$slug" ]] || continue
     check 200 "/layanan/$slug"
-    check 200 "/en/layanan/$slug"
-    [[ "$sitemap" == *"/en/layanan/$slug</loc>"* ]] && rc=0 || rc=1
-    assert "/sitemap.xml lists /en/layanan/$slug" "$rc"
+    check 200 "/id/layanan/$slug"
+    [[ "$sitemap" == *"/id/layanan/$slug</loc>"* ]] && rc=0 || rc=1
+    assert "/sitemap.xml lists /id/layanan/$slug" "$rc"
   done <<<"$slugs"
 fi
 [[ "$(fetch '/sitemap.xml?preview=1')" == "$sitemap" && -n "$sitemap" ]] && rc=0 || rc=1

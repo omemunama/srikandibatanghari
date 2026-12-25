@@ -59,6 +59,26 @@ describe("applyHostPolicy", () => {
   });
 });
 
+describe("applyHostPolicy: old /en addresses", () => {
+  const loc = (url: string) => applyHostPolicy(new Request(url), env)?.headers.get("Location");
+
+  it("redirects 301 to the same page without the prefix, keeping the query", () => {
+    expect(applyHostPolicy(new Request("https://srikandibatanghari.co.id/en/"), env)?.status).toBe(301);
+    expect(loc("https://srikandibatanghari.co.id/en")).toBe("https://srikandibatanghari.co.id/");
+    expect(loc("https://srikandibatanghari.co.id/en/")).toBe("https://srikandibatanghari.co.id/");
+    expect(loc("https://srikandibatanghari.co.id/en/kontak")).toBe("https://srikandibatanghari.co.id/kontak");
+    expect(loc("https://srikandibatanghari.co.id/en/layanan/x?preview=1")).toBe("https://srikandibatanghari.co.id/layanan/x?preview=1");
+    expect(loc("http://localhost:8787/en/armada")).toBe("http://localhost:8787/armada");
+  });
+
+  it("never redirects to another host, and leaves look-alike paths alone", () => {
+    expect(loc("https://srikandibatanghari.co.id/en//evil.com/x")).toBe("https://srikandibatanghari.co.id//evil.com/x");
+    for (const path of ["/energi", "/id/en", "/id/"]) {
+      expect(applyHostPolicy(new Request(`https://srikandibatanghari.co.id${path}`), env), path).toBeNull();
+    }
+  });
+});
+
 describe("withHostHeaders", () => {
   it("workers.dev host adds X-Robots-Tag noindex", () => {
     const res = withHostHeaders(new Request("https://sbi-poc.example.workers.dev/"), new Response("ok"));

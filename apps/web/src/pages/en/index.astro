@@ -1,7 +1,0 @@
----
-import Home from "../../views/Home.astro";
-
-// See ../index.astro: read before streaming so an error renders the 500 page.
-const home = await Astro.locals.service.getHome("en");
----
-<Home locale="en" home={home} />

@@ -1,5 +1,4 @@
-import { defaultLocale, type Locale } from '@sbi/shared'
+import type { Locale } from '@sbi/shared'
 
-export const locales = ['id', 'en'] as const satisfies readonly Locale[]
-export { defaultLocale }
+export const locales = ['en', 'id'] as const satisfies readonly Locale[]
 export type { Locale }

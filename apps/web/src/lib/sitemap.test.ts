@@ -101,7 +101,7 @@ describe("sitemap endpoint", () => {
     expect(res.headers.get("Content-Type")).toMatch(/^application\/xml/);
     const body = await res.text();
     expect(body).toContain("/layanan/terbit</loc>");
-    expect(body).toContain("/en/layanan/terbit</loc>");
+    expect(body).toContain("/id/layanan/terbit</loc>");
   });
 
   // A real draft row in D1 ("draft-rahasia", seeded in beforeEach): the endpoint must leave it out.

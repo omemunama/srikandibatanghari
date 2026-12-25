@@ -5,6 +5,7 @@ import type { Env } from "@sbi/api/env";
  * address is `noindex`). Two small, pure pieces that `routeRequest` (router.ts) calls:
  *
  *  - `applyHostPolicy`: the production `www` host is redirected 301 to the apex, path and query kept.
+ *    The old English addresses under `/en` are redirected 301 to the unprefixed page.
  *  - `withHostHeaders`: every `*.workers.dev` response gets `X-Robots-Tag: noindex`, so the POC
  *    address (and, until it is switched off, the production Worker's own workers.dev address) never
  *    ends up in a search index. The custom domain gets nothing extra.
@@ -18,14 +19,20 @@ const WWW_HOST = `www.${APEX_HOST}`;
 /** `URL.hostname` is already lowercase and port-free; a fully-qualified trailing dot is not stripped. */
 const normalizeHostname = (hostname: string): string => hostname.replace(/\.$/, "");
 
-/** A 301 to the apex for the `www` host, otherwise `null` (the request continues). */
+const movedTo = (location: string): Response => new Response(null, { status: 301, headers: { Location: location } });
+
+/** A 301 for the `www` host or an old `/en` address, otherwise `null` (the request continues). */
 export function applyHostPolicy(req: Request, _env: Pick<Env, "APP_ORIGIN">): Response | null {
   const url = new URL(req.url);
-  if (normalizeHostname(url.hostname) !== WWW_HOST) return null;
-  return new Response(null, {
-    status: 301,
-    headers: { Location: `https://${APEX_HOST}${url.pathname}${url.search}` },
-  });
+  if (normalizeHostname(url.hostname) === WWW_HOST) {
+    return movedTo(`https://${APEX_HOST}${url.pathname}${url.search}`);
+  }
+  if (url.pathname === "/en" || url.pathname.startsWith("/en/")) {
+    // Set on the URL, not concatenated: "/en//other.host" must stay on this host.
+    url.pathname = url.pathname.slice("/en".length) || "/";
+    return movedTo(url.toString());
+  }
+  return null;
 }
 
 function isWorkersDev(hostname: string): boolean {

@@ -3,8 +3,8 @@ import Gallery from "../views/Gallery.astro";
 import { galleryModel } from "../lib/gallery";
 import { notFoundResponse } from "../lib/preview";
 
-const data = await Astro.locals.service.getGalleryPage("id");
+const data = await Astro.locals.service.getGalleryPage("en");
 const model = galleryModel(data.gallery, Astro.url.searchParams.get("kategori"));
 if (model.cells.length === 0) return notFoundResponse(Astro.locals.preview);
 ---
-<Gallery locale="id" data={data} model={model} />
+<Gallery locale="en" data={data} model={model} />

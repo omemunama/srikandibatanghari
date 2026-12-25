@@ -4,8 +4,8 @@ import { notFoundResponse } from "../../../lib/preview";
 
 // Same slug in both languages. An unknown slug, or a draft seen without a verified preview,
 // is the themed 404 (the service only returns visible services).
-const data = await Astro.locals.service.getServicePage(Astro.params.slug ?? "", "en");
+const data = await Astro.locals.service.getServicePage(Astro.params.slug ?? "", "id");
 const service = data.service;
 if (!service) return notFoundResponse(Astro.locals.preview);
 ---
-<ServiceDetail locale="en" data={{ ...data, service }} />
+<ServiceDetail locale="id" data={{ ...data, service }} />

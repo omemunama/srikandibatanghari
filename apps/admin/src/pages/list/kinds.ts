@@ -255,11 +255,11 @@ export const kindMeta: Record<ListKind, KindMeta> = {
   },
 }
 
-/** Public URL of an item with `?preview=1`; English lives under `/en`. */
+/** Public URL of an item with `?preview=1`; Indonesian lives under `/id`. */
 export function previewUrl(kind: ListKind, item: AdminItem, locale: Locale): string {
   const { path, hash } = kindMeta[kind].preview
   const raw = path(item)
-  const localized = locale === 'en' ? `/en${raw === '/' ? '/' : raw}` : raw
+  const localized = locale === 'id' ? `/id${raw}` : raw
   return `${localized}?preview=1${hash ?? ''}`
 }
 

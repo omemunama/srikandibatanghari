@@ -148,20 +148,20 @@ describe('previewUrl', () => {
   const base = { id: 1, status: 'draft', sortOrder: 0, createdAt: 0, updatedAt: 0 }
 
   it('opens the service detail page with ?preview=1', () => {
-    expect(previewUrl('services', { ...base, slug: 'sewa-tongkang' } as never, 'id')).toBe('/layanan/sewa-tongkang?preview=1')
-    expect(previewUrl('services', { ...base, slug: 'sewa-tongkang' } as never, 'en')).toBe('/en/layanan/sewa-tongkang?preview=1')
+    expect(previewUrl('services', { ...base, slug: 'sewa-tongkang' } as never, 'id')).toBe('/id/layanan/sewa-tongkang?preview=1')
+    expect(previewUrl('services', { ...base, slug: 'sewa-tongkang' } as never, 'en')).toBe('/layanan/sewa-tongkang?preview=1')
   })
 
   it('opens list pages and homepage sections for the kinds without a detail page', () => {
-    expect(previewUrl('fleet', base as never, 'id')).toBe('/armada?preview=1')
-    expect(previewUrl('gallery', base as never, 'en')).toBe('/en/galeri?preview=1')
-    expect(previewUrl('clients', base as never, 'id')).toBe('/?preview=1#klien')
-    expect(previewUrl('areas', base as never, 'en')).toBe('/en/?preview=1#area-layanan')
-    expect(previewUrl('industries', base as never, 'id')).toBe('/?preview=1#industri')
+    expect(previewUrl('fleet', base as never, 'id')).toBe('/id/armada?preview=1')
+    expect(previewUrl('gallery', base as never, 'en')).toBe('/galeri?preview=1')
+    expect(previewUrl('clients', base as never, 'id')).toBe('/id/?preview=1#klien')
+    expect(previewUrl('areas', base as never, 'en')).toBe('/?preview=1#area-layanan')
+    expect(previewUrl('industries', base as never, 'id')).toBe('/id/?preview=1#industri')
   })
 
   it('encodes an odd slug instead of building a broken path', () => {
-    expect(previewUrl('services', { ...base, slug: 'a/b?c' } as never, 'id')).toBe('/layanan/a%2Fb%3Fc?preview=1')
+    expect(previewUrl('services', { ...base, slug: 'a/b?c' } as never, 'id')).toBe('/id/layanan/a%2Fb%3Fc?preview=1')
   })
 })
 

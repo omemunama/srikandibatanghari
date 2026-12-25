@@ -11,7 +11,7 @@ Status dokumen: **stack dan model konten sudah diputuskan; implementasi menunggu
 | Layer | Teknologi | Kegunaan |
 |---|---|---|
 | Public Website | **Astro SSR (tanpa cache)** | Rendering HTML di server pada setiap request, performa dan SEO |
-| Internasionalisasi | Routing i18n bawaan Astro + terjemahan di D1 | Dua bahasa: Indonesia (default) dan English |
+| Internasionalisasi | Routing i18n bawaan Astro + terjemahan di D1 | Dua bahasa: English (default) dan Indonesia |
 | Styling | Tailwind CSS | Styling dan responsive design |
 | Animation | GSAP + ScrollTrigger | Animasi kompleks, parallax, scroll animation |
 | Smooth Scrolling | Lenis (opsional) | Smooth scrolling |
@@ -125,8 +125,8 @@ D1 tidak mendukung transaksi interaktif (`BEGIN`/`COMMIT`); hanya `batch()` yang
 **Keputusan:** situs publik tersedia dalam Bahasa Indonesia dan English.
 
 Aturan (poin bertanda *[usulan]* adalah keputusan sementara dari penyusun dokumen, bukan hasil diskusi, dan bisa diubah):
-- Bahasa Indonesia adalah bahasa default dan dilayani di `/`. English dilayani di `/en/`. *[usulan]*
-- Satu slug dipakai untuk kedua bahasa (misalnya `/layanan/sewa-tongkang` dan `/en/layanan/sewa-tongkang`). *[usulan]*
+- English adalah bahasa default dan dilayani di `/`. Bahasa Indonesia dilayani di `/id/`; alamat lama `/en/...` dialihkan 301. Isi di CMS tetap ditulis dalam Bahasa Indonesia, dan kolom English yang kosong menampilkan teks Indonesia.
+- Satu slug dipakai untuk kedua bahasa (misalnya `/layanan/sewa-tongkang` dan `/id/layanan/sewa-tongkang`). *[usulan]*
 - Setiap halaman memuat tag `hreflang` untuk kedua bahasa dan pengalih bahasa yang terlihat di navigasi.
 - Hanya teks yang berbeda per bahasa yang disimpan ganda; nama perusahaan, nama klien, angka, dan nama tempat disimpan sekali. Terjemahan disimpan terpisah per bahasa (bukan kolom `_id`/`_en`) agar bahasa ketiga tidak menuntut perubahan skema. Bentuk skema final diputuskan di rencana implementasi. *[usulan]*
 - Di admin, setiap field dua bahasa ditampilkan dengan tab **ID | EN**. Isian Indonesia wajib untuk publish. Isian English opsional; bila kosong, halaman English menampilkan teks Indonesia dan admin diberi tanda "terjemahan belum lengkap". *[usulan]*

@@ -266,10 +266,10 @@ describe('ItemForm: editing a saved item', () => {
     renderApp('/layanan/1')
     await screen.findByLabelText('Judul')
     const id = screen.getByRole('link', { name: 'Pratinjau' })
-    expect(id).toHaveAttribute('href', '/layanan/ekspedisi?preview=1')
+    expect(id).toHaveAttribute('href', '/id/layanan/ekspedisi?preview=1')
     expect(id).toHaveAttribute('target', '_blank')
     expect(id.getAttribute('rel')).toMatch(/noopener/)
-    expect(screen.getByRole('link', { name: 'Pratinjau English' })).toHaveAttribute('href', '/en/layanan/ekspedisi?preview=1')
+    expect(screen.getByRole('link', { name: 'Pratinjau English' })).toHaveAttribute('href', '/layanan/ekspedisi?preview=1')
   })
 
   it('has no preview link before the first save', async () => {

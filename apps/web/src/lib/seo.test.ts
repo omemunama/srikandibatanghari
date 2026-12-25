@@ -19,33 +19,33 @@ describe("buildMeta", () => {
     const m = buildMeta({ ...base, title: "Sewa Tongkang | PT SBI", description: "Tongkang untuk batubara.", siteName: "PT SBI" });
     expect(m.title).toBe("Sewa Tongkang | PT SBI");
     expect(m.description).toBe("Tongkang untuk batubara.");
-    expect(m.canonical).toBe(`${ORIGIN}/layanan/sewa-tongkang`);
+    expect(m.canonical).toBe(`${ORIGIN}/id/layanan/sewa-tongkang`);
     expect(m.alternates).toEqual([
-      { hreflang: "id", href: `${ORIGIN}/layanan/sewa-tongkang` },
-      { hreflang: "en", href: `${ORIGIN}/en/layanan/sewa-tongkang` },
+      { hreflang: "id", href: `${ORIGIN}/id/layanan/sewa-tongkang` },
+      { hreflang: "en", href: `${ORIGIN}/layanan/sewa-tongkang` },
       { hreflang: "x-default", href: `${ORIGIN}/layanan/sewa-tongkang` },
     ]);
     expect(m.og).toMatchObject({
       "og:type": "website",
       "og:title": "Sewa Tongkang | PT SBI",
       "og:description": "Tongkang untuk batubara.",
-      "og:url": `${ORIGIN}/layanan/sewa-tongkang`,
+      "og:url": `${ORIGIN}/id/layanan/sewa-tongkang`,
       "og:site_name": "PT SBI",
       "og:locale": "id_ID",
       "og:locale:alternate": "en_US",
     });
   });
 
-  it("canonical for en path is the /en/ url", () => {
+  it("canonical for en is the unprefixed url", () => {
     const m = buildMeta({ ...base, locale: "en", path: "/layanan/sewa-tongkang", title: "Barge", description: "d" });
-    expect(m.canonical).toBe(`${ORIGIN}/en/layanan/sewa-tongkang`);
-    expect(m.og["og:url"]).toBe(`${ORIGIN}/en/layanan/sewa-tongkang`);
+    expect(m.canonical).toBe(`${ORIGIN}/layanan/sewa-tongkang`);
+    expect(m.og["og:url"]).toBe(`${ORIGIN}/layanan/sewa-tongkang`);
     expect(m.og["og:locale"]).toBe("en_US");
     expect(m.og["og:locale:alternate"]).toBe("id_ID");
-    // hreflang stays the same pair whichever language the page is in; x-default is Indonesian.
+    // hreflang stays the same pair whichever language the page is in; x-default is English.
     expect(m.alternates.find((a) => a.hreflang === "x-default")?.href).toBe(`${ORIGIN}/layanan/sewa-tongkang`);
-    expect(buildMeta({ ...base, locale: "en", path: "/", title: "t" }).canonical).toBe(`${ORIGIN}/en/`);
-    expect(buildMeta({ ...base, path: "/", title: "t" }).canonical).toBe(`${ORIGIN}/`);
+    expect(buildMeta({ ...base, locale: "en", path: "/", title: "t" }).canonical).toBe(`${ORIGIN}/`);
+    expect(buildMeta({ ...base, path: "/", title: "t" }).canonical).toBe(`${ORIGIN}/id/`);
   });
 
   it("buildMeta falls back to settings seo when page meta empty", () => {
@@ -82,7 +82,7 @@ describe("buildMeta", () => {
   });
 
   it("tolerates a trailing slash on the origin", () => {
-    expect(buildMeta({ ...base, origin: `${ORIGIN}/`, title: "t" }).canonical).toBe(`${ORIGIN}/layanan/sewa-tongkang`);
+    expect(buildMeta({ ...base, origin: `${ORIGIN}/`, title: "t" }).canonical).toBe(`${ORIGIN}/id/layanan/sewa-tongkang`);
   });
 });
 
@@ -105,15 +105,15 @@ describe("buildSitemap", () => {
     expect(xml.match(/<url>/g)).toHaveLength(4);
     expect(xml.match(/<xhtml:link /g)).toHaveLength(12);
     expect(xml).toContain(`<loc>${ORIGIN}/</loc>`);
-    expect(xml).toContain(`<loc>${ORIGIN}/en/</loc>`);
-    expect(xml).toContain(`<xhtml:link rel="alternate" hreflang="id" href="${ORIGIN}/"/>`);
-    expect(xml).toContain(`<xhtml:link rel="alternate" hreflang="en" href="${ORIGIN}/en/"/>`);
+    expect(xml).toContain(`<loc>${ORIGIN}/id/</loc>`);
+    expect(xml).toContain(`<xhtml:link rel="alternate" hreflang="id" href="${ORIGIN}/id/"/>`);
+    expect(xml).toContain(`<xhtml:link rel="alternate" hreflang="en" href="${ORIGIN}/"/>`);
     expect(xml).toContain(`<xhtml:link rel="alternate" hreflang="x-default" href="${ORIGIN}/"/>`);
   });
 
-  it("sitemap contains https://srikandibatanghari.co.id/layanan/sewa-tongkang and https://srikandibatanghari.co.id/en/layanan/sewa-tongkang", () => {
+  it("sitemap contains https://srikandibatanghari.co.id/layanan/sewa-tongkang and https://srikandibatanghari.co.id/id/layanan/sewa-tongkang", () => {
     expect(xml).toContain("<loc>https://srikandibatanghari.co.id/layanan/sewa-tongkang</loc>");
-    expect(xml).toContain("<loc>https://srikandibatanghari.co.id/en/layanan/sewa-tongkang</loc>");
+    expect(xml).toContain("<loc>https://srikandibatanghari.co.id/id/layanan/sewa-tongkang</loc>");
   });
 
   it("escapes XML specials in URLs", () => {
